@@ -147,10 +147,10 @@ backend = "npm:@gtbuchanan/cli"
 specifiers = ["2.1.0"]
 
 [[tools."npm:renovate"]]
-version = "44.251.0"
-aube = { path = ".mise/locks/npm-renovate/44.251.0~aa673d8d", digest = "sha256:99bd48d5d2dfdda8d9283fe09acd0c76f23dd81221ef9905d414c480eaf9760c" }
+version = "45.11.2"
+aube = { path = ".mise/locks/npm-renovate/45.11.2~aa673d8d", digest = "sha256:328e22c60cde2befaa1247a3abba7143e2b34391533d1744b4ef4a4ea0db18ee" }
 backend = "npm:renovate"
-specifiers = ["44.251.0"]
+specifiers = ["45.11.2"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
