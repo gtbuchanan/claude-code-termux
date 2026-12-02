@@ -6,6 +6,7 @@ lockfile_version = 3
 version = "2.12.0"
 backend = "aqua:jdx/hk"
 specifiers = ["2.12.0"]
+unsupported_platforms = ["macos-x64"]
 
 [tools.hk."platforms.android-arm64"]
 checksum = "sha256:82758b9671b4b3627f126dc8e9803bb156c23893b4f9ec212797f81c4d242e50"
@@ -142,13 +143,13 @@ url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip"
 
 [[tools."npm:@gtbuchanan/cli"]]
 version = "2.1.0"
-aube = { path = ".mise/locks/npm-gtbuchanan-cli/2.1.0", digest = "sha256:fdd5ae5654d4751977f9fff7f9c6b8f1b7cfec232f68420870e698f6839ace74" }
+aube = { path = ".mise/locks/npm-gtbuchanan-cli/2.1.0", digest = "sha256:daff92dfda199d2262994bc750d1d338e53de01de8d490bae9ea7f9d42e81d26" }
 backend = "npm:@gtbuchanan/cli"
 specifiers = ["2.1.0"]
 
 [[tools."npm:renovate"]]
 version = "45.11.2"
-aube = { path = ".mise/locks/npm-renovate/45.11.2~aa673d8d", digest = "sha256:328e22c60cde2befaa1247a3abba7143e2b34391533d1744b4ef4a4ea0db18ee" }
+aube = { path = ".mise/locks/npm-renovate/45.11.2~aa673d8d", digest = "sha256:54b5e7633c7585850c71da9780e7491d412cd2333dfd2a257fd808bedf36285e" }
 backend = "npm:renovate"
 specifiers = ["45.11.2"]
 
@@ -219,6 +220,12 @@ version = "0.11.0"
 backend = "aqua:koalaman/shellcheck"
 specifiers = ["0.11.0"]
 
+[tools.shellcheck."platforms.android-arm64"]
+checksum = "sha256:12b331c1d2db6b9eb13cfca64306b1b157a86eb69db83023e261eaa7e7c14588"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/279056934"
+
 [tools.shellcheck."platforms.linux-arm64"]
 checksum = "sha256:12b331c1d2db6b9eb13cfca64306b1b157a86eb69db83023e261eaa7e7c14588"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.aarch64.tar.xz"
@@ -258,6 +265,12 @@ url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/2790
 version = "3.14.1"
 backend = "aqua:mvdan/sh"
 specifiers = ["3.14.1"]
+
+[tools.shfmt."platforms.android-arm64"]
+checksum = "sha256:5f2db09dae91fca848f7adbdd014632e921a383863a2ad7e0450ad3aba0c6489"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_arm64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/547320869"
 
 [tools.shfmt."platforms.linux-arm64"]
 checksum = "sha256:5f2db09dae91fca848f7adbdd014632e921a383863a2ad7e0450ad3aba0c6489"
