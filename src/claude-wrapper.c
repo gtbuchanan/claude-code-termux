@@ -10,6 +10,8 @@
  * The wrapper is itself a bionic binary, so Termux's libtermux-exec loads into
  * it cleanly; it then overwrites LD_PRELOAD with its own shims before exec'ing
  * the glibc Claude binary (see the LD_PRELOAD comment in claude_wrapper_run).
+ * Being bionic also lets it read the Android system timezone, which the glibc
+ * binary can't, and hand it over as TZ.
  *
  * The patched Claude Code binary, the Termux prefix tmp dir, and the LD_PRELOAD
  * shim paths are all baked in at compile time; the #error guards below name the
@@ -50,10 +52,12 @@
  * shapes — without the real execv replacing the process. main() binds the real
  * execv below; test/wrapper_test.c passes a recording stub. On the success path
  * exec never returns; any return is a failure, so the error report follows it
- * unconditionally.
+ * unconditionally. The system timezone lookup is injected the same way: main()
+ * binds the bionic property read, which a host-built test can't link.
  */
 int claude_wrapper_run(int argc, char **argv,
-                       int (*exec)(const char *, char *const *)) {
+                       int (*exec)(const char *, char *const *),
+                       const char *(*system_timezone)(void)) {
   (void)argc;
   /* Termux has no writable /tmp (it's shell:shell 0771), so Claude's temp
      paths must land in the Termux prefix. Two env vars cover the env-honoring
@@ -76,6 +80,17 @@ int claude_wrapper_run(int argc, char **argv,
      second, settings-independent layer that travels with every launch.
      overwrite=0 so an explicit user value still wins. */
   (void)setenv("DISABLE_AUTOUPDATER", "1", 0);
+  /* The glibc binary resolves its timezone from TZ, else /etc/localtime.
+     Android has no /etc/localtime, and its tzdata is a packed bionic format
+     glibc can't read, so without TZ Claude runs in UTC and reports the wrong
+     date and time. Export the Android system timezone (persist.sys.timezone)
+     as TZ; Bun resolves the zone name from its bundled ICU data, so no zoneinfo
+     files are needed. overwrite=0 so an explicit user value still wins; an
+     unknown zone leaves TZ unset rather than exporting an empty one. */
+  const char *timezone = system_timezone();
+  if (timezone[0] != '\0') {
+    (void)setenv("TZ", timezone, 0);
+  }
   /* Replace (not clear) LD_PRELOAD with our own shims. termux-exec's
      unversioned libc.so text-script would crash the glibc binary's ld.so, so
      overwriting it evicts that and preloads the shim interposers, freestanding
@@ -92,7 +107,16 @@ int claude_wrapper_run(int argc, char **argv,
 /* CLAUDE_WRAPPER_NO_MAIN lets the unit test link claude_wrapper_run() without
    this entry point colliding with the test harness's own main(). */
 #ifndef CLAUDE_WRAPPER_NO_MAIN
+#include <sys/system_properties.h>
+
+/* The Android system timezone, or "" when the property is unset. */
+static const char *android_timezone(void) {
+  static char value[PROP_VALUE_MAX];
+  (void)__system_property_get("persist.sys.timezone", value);
+  return value;
+}
+
 int main(int argc, char **argv) {
-  return claude_wrapper_run(argc, argv, execv);
+  return claude_wrapper_run(argc, argv, execv, android_timezone);
 }
 #endif

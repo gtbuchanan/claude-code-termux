@@ -6,6 +6,7 @@
  * sets/clears and the exact (path, argv) it hands to exec. The wrapper takes
  * its exec function as a parameter (a seam), so the tests pass a recording stub
  * instead of the real execv — no process replacement, no linker tricks. The
+ * Android timezone lookup is a second seam, stubbed with fixed zone names. The
  * wrapper is compiled with -DCLAUDE_WRAPPER_NO_MAIN so its main() doesn't
  * collide with greatest's here.
  *
@@ -21,7 +22,8 @@
 
 /* The unit under test (src/claude-wrapper.c, built with CLAUDE_WRAPPER_NO_MAIN). */
 int claude_wrapper_run(int argc, char **argv,
-                       int (*exec)(const char *, char *const *));
+                       int (*exec)(const char *, char *const *),
+                       const char *(*system_timezone)(void));
 
 /* --- Recording exec stub --------------------------------------------------- */
 
@@ -44,7 +46,7 @@ static int recording_exec(const char *path, char *const argv[]) {
   return exec_retval;
 }
 
-/* Clear the stub + the three env vars the wrapper touches, for an isolated run. */
+/* Clear the stub + the env vars the wrapper touches, for an isolated run. */
 static void reset_fixture(void) {
   for (int i = 0; i < exec_argc; ++i) {
     free(exec_argv[i]);
@@ -59,7 +61,12 @@ static void reset_fixture(void) {
   unsetenv("CLAUDE_CODE_TMPDIR");
   unsetenv("LD_PRELOAD");
   unsetenv("DISABLE_AUTOUPDATER");
+  unsetenv("TZ");
 }
+
+/* Timezone lookup stubs, standing in for Android's persist.sys.timezone. */
+static const char *chicago_timezone(void) { return "America/Chicago"; }
+static const char *no_timezone(void) { return ""; }
 
 static const char *env_or_empty(const char *name) {
   const char *v = getenv(name);
@@ -76,7 +83,7 @@ static const char *env_or_empty(const char *name) {
 TEST preserves_argv_and_execs_baked_in_binary(void) {
   reset_fixture();
   char *argv[] = {"ugrep", "-G", "needle", NULL};
-  claude_wrapper_run(3, argv, recording_exec);
+  claude_wrapper_run(3, argv, recording_exec, no_timezone);
 
   ASSERT_EQ_FMT(1, exec_calls, "%d");
   ASSERT_STR_EQ(BINARY, exec_path);
@@ -91,7 +98,7 @@ TEST preserves_argv_and_execs_baked_in_binary(void) {
 TEST sets_tmpdirs_when_unset(void) {
   reset_fixture();
   char *argv[] = {"claude", NULL};
-  claude_wrapper_run(1, argv, recording_exec);
+  claude_wrapper_run(1, argv, recording_exec, no_timezone);
 
   ASSERT_STR_EQ(TMPDIR_PATH, env_or_empty("TMPDIR"));
   ASSERT_STR_EQ(TMPDIR_PATH, env_or_empty("CLAUDE_CODE_TMPDIR"));
@@ -104,7 +111,7 @@ TEST preserves_existing_tmpdirs(void) {
   setenv("TMPDIR", "/keep", 1);
   setenv("CLAUDE_CODE_TMPDIR", "/keep-cc", 1);
   char *argv[] = {"claude", NULL};
-  claude_wrapper_run(1, argv, recording_exec);
+  claude_wrapper_run(1, argv, recording_exec, no_timezone);
 
   ASSERT_STR_EQ("/keep", env_or_empty("TMPDIR"));
   ASSERT_STR_EQ("/keep-cc", env_or_empty("CLAUDE_CODE_TMPDIR"));
@@ -119,7 +126,7 @@ TEST preserves_existing_tmpdirs(void) {
 TEST sets_disable_autoupdater_when_unset(void) {
   reset_fixture();
   char *argv[] = {"claude", NULL};
-  claude_wrapper_run(1, argv, recording_exec);
+  claude_wrapper_run(1, argv, recording_exec, no_timezone);
 
   ASSERT_STR_EQ("1", env_or_empty("DISABLE_AUTOUPDATER"));
   PASS();
@@ -130,7 +137,7 @@ TEST preserves_existing_disable_autoupdater(void) {
   reset_fixture();
   setenv("DISABLE_AUTOUPDATER", "0", 1);
   char *argv[] = {"claude", NULL};
-  claude_wrapper_run(1, argv, recording_exec);
+  claude_wrapper_run(1, argv, recording_exec, no_timezone);
 
   ASSERT_STR_EQ("0", env_or_empty("DISABLE_AUTOUPDATER"));
   PASS();
@@ -144,10 +151,45 @@ TEST sets_ld_preload_to_all_shims(void) {
   reset_fixture();
   setenv("LD_PRELOAD", "/usr/lib/libtermux-exec-ld-preload.so", 1);
   char *argv[] = {"claude", NULL};
-  claude_wrapper_run(1, argv, recording_exec);
+  claude_wrapper_run(1, argv, recording_exec, no_timezone);
 
   ASSERT_STR_EQ(UNAME_SHIM ":" RESOLV_SHIM ":" EXECPATH_SHIM,
                 env_or_empty("LD_PRELOAD"));
+  PASS();
+}
+
+/*
+ * The glibc binary can't read Android's timezone (no /etc/localtime, and
+ * bionic's packed tzdata is unreadable to glibc), so without TZ it runs in
+ * UTC. The wrapper exports the Android system timezone as TZ.
+ */
+TEST sets_tz_from_system_timezone_when_unset(void) {
+  reset_fixture();
+  char *argv[] = {"claude", NULL};
+  claude_wrapper_run(1, argv, recording_exec, chicago_timezone);
+
+  ASSERT_STR_EQ("America/Chicago", env_or_empty("TZ"));
+  PASS();
+}
+
+/* overwrite=0: a TZ the user already exported must win. */
+TEST preserves_existing_tz(void) {
+  reset_fixture();
+  setenv("TZ", "Europe/Paris", 1);
+  char *argv[] = {"claude", NULL};
+  claude_wrapper_run(1, argv, recording_exec, chicago_timezone);
+
+  ASSERT_STR_EQ("Europe/Paris", env_or_empty("TZ"));
+  PASS();
+}
+
+/* An unknown system timezone leaves TZ unset rather than exporting TZ="". */
+TEST leaves_tz_unset_when_system_timezone_unknown(void) {
+  reset_fixture();
+  char *argv[] = {"claude", NULL};
+  claude_wrapper_run(1, argv, recording_exec, no_timezone);
+
+  ASSERT_EQ(NULL, getenv("TZ"));
   PASS();
 }
 
@@ -157,7 +199,7 @@ TEST exec_failure_returns_127(void) {
   exec_retval = -1;
   char *argv[] = {"claude", NULL};
   /* The wrapper prints a diagnostic to stderr here; that output is expected. */
-  int rc = claude_wrapper_run(1, argv, recording_exec);
+  int rc = claude_wrapper_run(1, argv, recording_exec, no_timezone);
 
   ASSERT_EQ_FMT(127, rc, "%d");
   PASS();
@@ -182,6 +224,9 @@ int main(int argc, char **argv) {
   RUN_TEST(sets_disable_autoupdater_when_unset);
   RUN_TEST(preserves_existing_disable_autoupdater);
   RUN_TEST(sets_ld_preload_to_all_shims);
+  RUN_TEST(sets_tz_from_system_timezone_when_unset);
+  RUN_TEST(preserves_existing_tz);
+  RUN_TEST(leaves_tz_unset_when_system_timezone_unknown);
   RUN_TEST(exec_failure_returns_127);
   GREATEST_MAIN_END();
 }
