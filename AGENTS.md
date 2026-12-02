@@ -122,6 +122,7 @@ npm and pipx tools lock their dependency graphs in sidecars under
   milliseconds); an aggregator over two focused tasks you can also run alone:
   - `mise run test:greatest` — the C launcher: compiles `src/claude-wrapper.c`
     with mise's `zig` and runs it directly (defaults to `-v`, per-test names).
+    On a Termux device it targets zig's bundled musl, since zig has no bionic.
   - `mise run test:shunit2` — `install.sh`'s pure helpers, via shUnit2.
 - `mise run check` — the fast local gate: the hk hooks (`hk:all`) plus
   the unit suites (`test:fast`). No Docker.

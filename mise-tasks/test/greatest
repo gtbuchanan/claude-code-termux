@@ -28,11 +28,20 @@ mkdir -p "$out"
 bin="$out/wrapper_test"
 case "${OSTYPE:-}" in msys* | cygwin* | win*) bin="$bin.exe" ;; esac
 
+# On a Termux device zig's native target is Android, for which it bundles no
+# libc, so it borrows Termux clang's bionic headers and misses the arch-specific
+# asm/ include dir. Target zig's bundled musl there instead; the static binary
+# runs on Android, and the launcher's bionic build is covered by e2e.
+target=()
+if [ "$(uname -o 2>/dev/null)" = "Android" ]; then
+  target=(-target native-linux-musl)
+fi
+
 # Flags mirror build-wrapper.sh (notably no -std: the default gnu mode exposes
 # POSIX setenv/unsetenv on Linux/macOS, where compat.h is a no-op).
 # -DCLAUDE_WRAPPER_NO_MAIN drops the wrapper's main() (greatest supplies one);
 # -include compat.h shims setenv/unsetenv on Windows.
-zig cc -O2 -Wall -Wextra -Werror \
+zig cc ${target[@]+"${target[@]}"} -O2 -Wall -Wextra -Werror \
   -DBINARY="\"$BINARY\"" -DTMPDIR_PATH="\"$TMPDIR_PATH\"" \
   -DUNAME_SHIM="\"$UNAME_SHIM\"" -DRESOLV_SHIM="\"$RESOLV_SHIM\"" \
   -DEXECPATH_SHIM="\"$EXECPATH_SHIM\"" \
