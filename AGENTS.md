@@ -48,7 +48,10 @@ publish the binary; the `.deb` contains no Anthropic bytes.
    **sets `TMPDIR`/`CLAUDE_CODE_TMPDIR`** to the Termux prefix when unset (Termux
    has no writable `/tmp`; see `src/claude-wrapper.c` for the
    env-vs-hardcoded-`/tmp` analysis and the MCP-browser-bridge limitation,
-   `claude-code#15637`), and it **sets `DISABLE_AUTOUPDATER`** when unset, a
+   `claude-code#15637`), it **sets `TZ`** from Android's `persist.sys.timezone`
+   when unset (the glibc binary finds no `/etc/localtime` and can't read
+   bionic's packed tzdata, so it would otherwise run in UTC), and it **sets
+   `DISABLE_AUTOUPDATER`** when unset, a
    second settings-independent layer behind `autoUpdates: false` (next item)
    against the self-updater.
 1. `postinst` also merges two keys into `~/.claude/settings.json`:
@@ -174,7 +177,7 @@ child's environment and leaves an environment without it alone, #61; a spawn
 of the bare binary reaches ripgrep through the launcher; the launcher still
 starts with the shim preloaded), the launcher redirect (a shell `exec -a ugrep` of the bare binary reaches ripgrep
 through the launcher),
-`TMPDIR` injection, the `settings.json` merge, the conditional/cached update
+`TMPDIR` and `TZ` injection, the `settings.json` merge, the conditional/cached update
 paths, and the interpreter-repair `ensure`. The suite is built on the vendored shUnit2 (a
 single sourced file; the install is its `oneTimeSetUp`, behaviors are
 definition-ordered `test_*` functions with the state-mutating ones last). On a

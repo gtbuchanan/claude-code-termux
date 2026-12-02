@@ -87,7 +87,7 @@ oneTimeSetUp() {
     fatal "current symlink missing or unreadable after install"
   [ -n "$installed" ] || fatal "current symlink resolved to an empty version"
 
-  # Probe whose BINARY is `env`, so the TMPDIR tests can read the environment the
+  # Probe whose BINARY is `env`, so the TMPDIR/TZ tests can read the environment the
   # wrapper hands to the exec'd process. It must be named `env`: the wrapper
   # preserves argv[0], and Termux's `env` is the coreutils multiplexer that
   # dispatches on argv[0]'s basename. The shim paths point at the installed shims
@@ -540,6 +540,36 @@ test_tmpdir_preserved_when_set() {
 test_claude_code_tmpdir_preserved_when_set() {
   assertContains 'CLAUDE_CODE_TMPDIR preserved when already set' \
     "$(CLAUDE_CODE_TMPDIR=/keep-cc "$probe")" 'CLAUDE_CODE_TMPDIR=/keep-cc'
+}
+
+# TZ injection: the glibc binary can't read Android's timezone, so the wrapper
+# exports persist.sys.timezone as TZ (only when TZ is unset, and only when the
+# property is set — termux-docker may lack it, so the expectation follows it).
+test_tz_mirrors_system_timezone_when_unset() {
+  local zone
+  zone="$(getprop persist.sys.timezone 2>/dev/null || true)"
+  assertEquals 'TZ mirrors persist.sys.timezone when unset' \
+    "${zone:+TZ=$zone}" "$(env -u TZ "$probe" | grep '^TZ=' || true)"
+}
+test_tz_preserved_when_set() {
+  assertContains 'TZ preserved when already set' \
+    "$(TZ=Europe/Paris "$probe")" 'TZ=Europe/Paris'
+}
+# The TZ fix holds only if Bun resolves a zone name from its bundled ICU data,
+# since Termux ships no zoneinfo files. BUN_OPTIONS preloads a script into the
+# real binary that prints the zone and the 1970 offset (CST, so 360), then
+# exits before Claude's own startup.
+test_binary_resolves_tz_zone_name() {
+  local preload
+  preload="$(mktemp -d)/tz.js"
+  cat >"$preload" <<'EOF'
+console.log(Intl.DateTimeFormat().resolvedOptions().timeZone,
+  new Date(0).getTimezoneOffset());
+process.exit(0);
+EOF
+  assertEquals 'binary resolves TZ zone name' 'America/Chicago 360' \
+    "$(TZ=America/Chicago BUN_OPTIONS="--preload $preload" \
+      "$PREFIX/bin/claude" --version 2>/dev/null)"
 }
 
 # Conditional update: claude-code-termux-update must re-fetch ONLY when the
