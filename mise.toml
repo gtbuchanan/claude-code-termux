@@ -57,7 +57,7 @@ node = "26.13.1"
 # the install until someone reviews it, which is the point of the policy.
 "npm:renovate" = { trust_policy_excludes = [
   "@yarnpkg/libzip@3.2.2",
-], version = "44.251.0" }
+], version = "45.11.2" }
 "pipx:clang-format" = "23.1.5"
 ruff = "0.17.6"
 shellcheck = "0.11.0"
