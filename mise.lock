@@ -142,10 +142,10 @@ checksum = "sha256:e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f
 url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip"
 
 [[tools."npm:@gtbuchanan/cli"]]
-version = "2.1.0"
-aube = { path = ".mise/locks/npm-gtbuchanan-cli/2.1.0", digest = "sha256:daff92dfda199d2262994bc750d1d338e53de01de8d490bae9ea7f9d42e81d26" }
+version = "3.0.0"
+aube = { path = ".mise/locks/npm-gtbuchanan-cli/3.0.0", digest = "sha256:104a88e441c4fa7393732f8032b45076d4290ef59a14328dc93438a49b2e1e4d" }
 backend = "npm:@gtbuchanan/cli"
-specifiers = ["2.1.0"]
+specifiers = ["3.0.0"]
 
 [[tools."npm:renovate"]]
 version = "45.11.2"
