@@ -43,12 +43,18 @@ oneTimeSetUp() {
   echo "==> e2e setup for ${VERSION} (install + probe compile)" >&2
 
   # The TMPDIR-injection test compiles a tiny wrapper variant, so the e2e needs
-  # clang even though it doesn't assemble the .deb. Install only when absent (a
-  # fresh termux-docker has no apt mirror, so pick one first; a provisioned
-  # device skips straight through).
-  if ! command -v clang >/dev/null; then
-    pkg update >&2 || fatal "pkg update failed"
-    apt-get install -y clang >&2 || fatal "clang install failed"
+  # clang even though it doesn't assemble the .deb, and the TZ test serves a mock
+  # API from node. Install only what's absent (a fresh termux-docker has no apt
+  # mirror, so pick one first; a provisioned device skips straight through).
+  # The image's libraries lag the mirror, and apt won't upgrade one a new
+  # package links against (nodejs needs a newer libcrypto), so upgrade first.
+  local missing=()
+  command -v clang >/dev/null || missing+=(clang)
+  command -v node >/dev/null || missing+=(nodejs)
+  if [ "${#missing[@]}" -gt 0 ]; then
+    pkg upgrade -y -o Dpkg::Options::=--force-confdef \
+      -o Dpkg::Options::=--force-confold >&2 || fatal "pkg upgrade failed"
+    apt-get install -y "${missing[@]}" >&2 || fatal "${missing[*]} install failed"
   fi
 
   # Install via install.sh (the single install path) against the .deb compile.sh
@@ -555,21 +561,52 @@ test_tz_preserved_when_set() {
   assertContains 'TZ preserved when already set' \
     "$(TZ=Europe/Paris "$probe")" 'TZ=Europe/Paris'
 }
+# The date Claude puts in its system prompt under zone $2, read from the request
+# it sends the mock API in directory $1.
+prompt_date() {
+  rm -f "$1"/req-*
+  TZ=$2 ANTHROPIC_API_KEY=sk-ant-e2e ANTHROPIC_BASE_URL="http://127.0.0.1:$(cat "$1/port")" \
+    timeout 60 "$PREFIX/bin/claude" -p hi >/dev/null 2>&1
+  cat "$1"/req-* 2>/dev/null | grep -oE "Today's date is [0-9]{4}-[0-9]{2}-[0-9]{2}" | head -1
+}
+
 # The TZ fix holds only if Bun resolves a zone name from its bundled ICU data,
-# since Termux ships no zoneinfo files. BUN_OPTIONS preloads a script into the
-# real binary that prints the zone and the 1970 offset (CST, so 360), then
-# exits before Claude's own startup.
+# since Termux ships no zoneinfo files. Since 2.1.353 the binary runs no injected
+# code (BUN_OPTIONS preloads and BUN_BE_BUN are ignored), so this reads the date
+# Claude puts in its system prompt, sent to a mock API, under two zones 26 hours
+# apart. Their dates differ at every moment; a zone Bun couldn't resolve falls
+# back to UTC, giving both the same one.
 test_binary_resolves_tz_zone_name() {
-  local preload
-  preload="$(mktemp -d)/tz.js"
-  cat >"$preload" <<'EOF'
-console.log(Intl.DateTimeFormat().resolvedOptions().timeZone,
-  new Date(0).getTimezoneOffset());
-process.exit(0);
+  local dir mock east west
+  dir=$(mktemp -d)
+  node - "$dir" <<'EOF' &
+// Records each request, then rejects the key so Claude stops without retrying
+const http = require('node:http');
+const fs = require('node:fs');
+const [dir] = process.argv.slice(2);
+let count = 0;
+const server = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', chunk => { body += chunk; });
+  req.on('end', () => {
+    fs.writeFileSync(`${dir}/req-${count++}`, body);
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end('{"type":"error","error":{"type":"authentication_error","message":"e2e"}}');
+  });
+});
+server.listen(0, '127.0.0.1', () => fs.writeFileSync(`${dir}/port`, String(server.address().port)));
 EOF
-  assertEquals 'binary resolves TZ zone name' 'America/Chicago 360' \
-    "$(TZ=America/Chicago BUN_OPTIONS="--preload $preload" \
-      "$PREFIX/bin/claude" --version 2>/dev/null)"
+  mock=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -s "$dir/port" ] && break
+    sleep 0.5
+  done
+  east=$(prompt_date "$dir" Pacific/Kiritimati)
+  west=$(prompt_date "$dir" Etc/GMT+12)
+  kill "$mock"
+  assertContains 'prompt date read under UTC+14' "$east" "Today's date is "
+  assertContains 'prompt date read under UTC-12' "$west" "Today's date is "
+  assertNotEquals 'binary resolves TZ zone names' "$east" "$west"
 }
 
 # Conditional update: claude-code-termux-update must re-fetch ONLY when the
