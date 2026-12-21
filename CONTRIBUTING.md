@@ -33,7 +33,7 @@ references by digest; commit those with it.
 ## Tasks
 
 The dev workflow runs through mise tasks — file-based under `mise-tasks/`, plus
-the generated `hk:*` tasks in `mise.tasks.toml`:
+the `hk:*` tasks `gtb sync` generates in `.config/mise/conf.d/gtb.toml`:
 
 - `mise install` — install the pinned tools; the `hk install --mise` postinstall
   wires up hk's Git hooks so they fire on `git commit`. Run once after cloning.
