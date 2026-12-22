@@ -12,7 +12,7 @@
 # resolves from releases newer than the one CI's mise-setup pins.
 "github:jdx/arbitre" = "3.1.0"
 hk = "2.18.0"
-node = "26.13.1"
+node = "26.15.1"
 # aube refuses packages under 1000 weekly downloads unless approved
 "npm:@gtbuchanan/cli" = { allow_low_downloads = true, version = "4.1.0" }
 # Exempt transitive `@yarnpkg/libzip@3.2.2` from aube's no-downgrade policy.
