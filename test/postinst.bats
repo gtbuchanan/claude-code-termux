@@ -16,8 +16,9 @@ setup() {
   unset CLAUDE_CODE_SETTINGS CLAUDE_CODE_SKIP_SETTINGS CLAUDE_CODE_VERSION
 }
 
-# Builds a fake PREFIX and prints its path. bootstrap.sh exits with $1, so a
-# test can stand in a failed fetch.
+# Builds a fake PREFIX and prints its path. bootstrap.sh appends each mode it
+# is called with to $root/bootstrap.modes and exits with $1, so a test can
+# stand in a failed fetch.
 fake_prefix() { # $1 = bootstrap.sh exit status (default 0)
   local root="$BATS_TEST_TMPDIR/usr" libexec
   libexec="$root/libexec/claude-code-termux"
@@ -25,7 +26,11 @@ fake_prefix() { # $1 = bootstrap.sh exit status (default 0)
     "$BATS_TEST_TMPDIR/home/.claude"
   cp "$BATS_TEST_DIRNAME/../package/payload/libexec/config.sh" "$libexec/"
   printf '#!%s\nexit 0\n' "$BASH" >"$libexec/link-native.sh"
-  printf '#!%s\nexit %s\n' "$BASH" "${1:-0}" >"$libexec/bootstrap.sh"
+  cat >"$libexec/bootstrap.sh" <<EOF
+#!$BASH
+printf '%s\n' "\$1" >>'$root/bootstrap.modes'
+exit ${1:-0}
+EOF
   chmod +x "$libexec/link-native.sh" "$libexec/bootstrap.sh"
   printf '%s' "$root"
 }
@@ -43,4 +48,36 @@ run_postinst() { # $1 = fake PREFIX
   run run_postinst "$root"
   assert_success
   assert_equal "$(cat "$settings")" '{"owned":"by a dotfile manager"}'
+}
+
+@test "postinst succeeds with the update hint when a pinned fetch fails" {
+  local root
+  root=$(fake_prefix 1)
+  printf 'CLAUDE_CODE_VERSION=2.1.153\n' >"$root/etc/claude-code-termux.conf.d/pin.conf"
+  run run_postinst "$root"
+  assert_success
+  assert_output --partial "Run 'claude-code-termux-update' when online."
+}
+
+@test "postinst succeeds with the update hint when an unpinned fetch fails" {
+  local root
+  root=$(fake_prefix 1)
+  run run_postinst "$root"
+  assert_success
+  assert_output --partial "Run 'claude-code-termux-update' when online."
+}
+
+@test "postinst updates to a pinned version before ensuring the binary" {
+  local root
+  root=$(fake_prefix)
+  printf 'CLAUDE_CODE_VERSION=2.1.153\n' >"$root/etc/claude-code-termux.conf.d/pin.conf"
+  run_postinst "$root"
+  assert_equal "$(cat "$root/bootstrap.modes")" $'update\nensure'
+}
+
+@test "postinst only ensures a binary when no version is pinned" {
+  local root
+  root=$(fake_prefix)
+  run_postinst "$root"
+  assert_equal "$(cat "$root/bootstrap.modes")" ensure
 }

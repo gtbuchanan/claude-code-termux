@@ -79,9 +79,18 @@ configure)
   # clobbers self-heals on the next update. See link-native.sh for the rationale.
   "$LINK_NATIVE"
 
-  # Download + patch the binary now (network). Best-effort: if it fails
-  # (e.g. offline at install), the user can run claude-code-termux-update.
-  if "$BOOTSTRAP" ensure; then
+  # Download + patch the binary now (network). Best-effort: if it fails (e.g.
+  # offline at install), the user can run claude-code-termux-update. Failing
+  # here instead would leave dpkg half-configured, and every later apt run
+  # would retry the configure and fail, whatever it was installing. A tool
+  # that needs the binary verifies it after the install, through
+  # claude-code-termux-update's exit status.
+  #
+  # `ensure` alone keeps whatever version is installed, so a pin first goes
+  # through `update`, which fetches it when it differs. `ensure` still follows,
+  # since `update` skips the interpreter repair when the version matches.
+  if { [ -z "${CLAUDE_CODE_VERSION:-}" ] || "$BOOTSTRAP" update; } &&
+    "$BOOTSTRAP" ensure; then
     echo "claude-code-termux: ready — run 'claude'." >&2
   else
     echo "claude-code-termux: binary not fetched (offline?). Run 'claude-code-termux-update' when online." >&2

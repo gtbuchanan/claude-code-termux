@@ -72,6 +72,13 @@ Precedence, highest first: the environment, the drop-ins, then
 `claude-code-termux.conf`. Written before the package is installed, a drop-in
 also governs the first install.
 
+With a version pinned, the install fetches that version even when another is
+installed. The fetch is best-effort, so an install made offline still
+completes. A tool that needs the binary when the install returns should run
+`claude-code-termux-update` afterwards: it installs the configured version and
+exits non-zero when it can't. To check without changing anything, compare
+`readlink $PREFIX/opt/claude-code-termux/current` with `claude-<version>`.
+
 ### Caching the Claude Code download
 
 The binary is ~240 MB. To avoid re-downloading it on reinstalls or version
