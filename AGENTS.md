@@ -81,15 +81,16 @@ publish the binary; the `.deb` contains no Anthropic bytes.
 | `package/postrm` | Removes the fetched binary, the native-path symlink, and the launcher shim's `env.LD_PRELOAD` entry on uninstall (skip the settings edit via `CLAUDE_CODE_SKIP_SETTINGS`). |
 | `package/payload/bin/claude-code-termux-update` | Reconcile the native-path symlink (`link-native.sh`), then re-patch only if the version changed (`bootstrap.sh update`; schedulable). `--force` to re-apply. |
 | `package/payload/libexec/bootstrap.sh` | Resolve / download (`curl --retry`, optional `CLAUDE_CODE_CACHE_DIR`) / verify / `patchelf` engine. |
-| `package/payload/libexec/config.sh` | The one configuration loader, sourced (never executed) by every script that reads a key, so they agree on precedence: environment over the conffile. Found beside `bootstrap.sh` rather than under `$PREFIX`, so a fake-`PREFIX` caller still loads it. |
+| `package/payload/libexec/config.sh` | The one configuration loader, sourced (never executed) by every script that reads a key, so they agree on precedence: environment, then the `claude-code-termux.conf.d/*.conf` drop-ins in lexical order, then the conffile. Found beside `bootstrap.sh` rather than under `$PREFIX`, so a fake-`PREFIX` caller still loads it. |
 | `package/payload/libexec/link-native.sh` | Idempotent native-path symlink (`~/.local/bin/claude` → launcher) reconcile, shared by `postinst` and the update command. |
-| `package/payload/etc/claude-code-termux.conf` | `CLAUDE_CODE_VERSION` pin + `CLAUDE_CODE_CACHE_DIR` (both empty by default). |
+| `package/payload/etc/claude-code-termux.conf` | `CLAUDE_CODE_VERSION` pin + `CLAUDE_CODE_CACHE_DIR` (both empty by default). A conffile; the package also ships the empty `claude-code-termux.conf.d/` beside it, whose drop-ins override it without a conffile prompt on upgrade. |
 | `src/claude-wrapper.c` | The C launcher (binary, tmpdir, and shim paths baked in at compile). `claude_wrapper_run()` takes its exec function as a parameter — a seam the unit tests fake. |
 | `src/uname-shim.c` | Freestanding `LD_PRELOAD` `uname()` interposer reporting kernel `5.10.0`, so Bun avoids the `epoll_pwait2` startup segfault (bun#32489). Built by `build-wrapper.sh`, shipped to `lib/claude-code-termux/uname-spoof.so`, preloaded by the launcher. |
 | `src/resolv-shim.c` | Freestanding `LD_PRELOAD` `fopen`/`open`-family interposer that redirects the absolute `/etc/resolv.conf` (absent on Android) to `$PREFIX/etc/resolv.conf`, so bundled Bun's c-ares resolves DNS on its `node:http` path (WebFetch/claude.ai-MCP/OTEL) instead of hanging (issue #25). References `dlsym` as an undefined symbol resolved from `libc.so.6` — **no `-ldl`**, so zero `DT_NEEDED` (a `libdl.so` dep would break the glibc `ld.so` load). Built by `build-wrapper.sh`, shipped to `lib/claude-code-termux/resolv-redirect.so`, preloaded by the launcher alongside the uname shim. |
 | `src/execpath-shim.c` | Freestanding `LD_PRELOAD` `execve`/`posix_spawn`-family interposer that rewrites `CLAUDE_CODE_EXECPATH` in every spawned child's `envp` to name the launcher, so the shell snapshot's embedded `ugrep`/`bfs` re-execs go through it instead of straight at the bare binary (issue #61), and redirects a spawn whose path lies under the binary's directory (`claude remote-control` sessions) to the launcher. Replaces an existing entry only — never appends one, so unrelated children keep their environment. Same `dlsym`/no-`-ldl`/zero-`DT_NEEDED` constraints as the resolv shim. Built by `build-wrapper.sh`, shipped to `lib/claude-code-termux/execpath-redirect.so`, preloaded by the launcher. |
 | `src/launcher-shim.c` | **Bionic** `LD_PRELOAD` `execve` interposer that redirects execs under the binary's directory to the launcher, keeping `argv`, so snapshot functions that bake in the bare binary's path still dispatch `ugrep`/`bfs`. Loads into the shells Claude spawns, never the glibc binary, so it links against bionic normally (`-ldl`). Built by `build-wrapper.sh`, shipped to `lib/claude-code-termux/launcher-redirect.so`, preloaded through `env.LD_PRELOAD` (written by `postinst`) ahead of termux-exec. |
 | `test/wrapper_test.c` | Unit tests for the launcher (greatest; recording exec stub). |
+| `test/config.bats` | Hermetic unit tests for the configuration loader (`config.sh`): precedence across environment, drop-ins and conffile, and loading under bootstrap's strict mode. |
 | `test/install.bats` | Hermetic unit tests for `install.sh`'s pure helpers (bats with bats-assert, both shipped by gtb; no network/apt). |
 | `test/compat.h` | Test-only `setenv`/`unsetenv` shims for Windows libc; force-included into the test build, never shipped. |
 | `vendor/greatest.h` | Vendored single-header test framework (greatest 1.5.0, ISC; from silentbicycle/greatest). |
@@ -124,8 +125,8 @@ npm and pipx tools lock their dependency graphs in sidecars under
   - `mise run test:greatest:fast` — the C launcher: compiles `src/claude-wrapper.c`
     with mise's `zig` and runs it directly (defaults to `-v`, per-test names).
     On a Termux device it targets zig's bundled musl, since zig has no bionic.
-  - `mise run test:bats:fast` — `install.sh`'s pure helpers, via gtb's bats
-    task (generated by `gtb sync`).
+  - `mise run test:bats:fast` — the bats suites under `test/` (see Layout),
+    via gtb's bats task (generated by `gtb sync`).
 - `mise run check` — the fast local gate: the hk hooks (`hk:all`) plus
   the unit suites (`test:fast`). No Docker.
 - `mise run compile [version]` — compile the launcher + assemble the `.deb`
@@ -163,8 +164,8 @@ The version is passed in by the caller; `build-deb.sh`, `compile.sh`, and
 ## Testing locally
 
 Two layers. Fast **unit tests** for the launcher's logic (env shaping + the exec
-handoff) and for `install.sh`'s pure helpers run anywhere via `mise run
-test:fast` — no Termux, no Docker (see Dev environment). The end-to-end
+handoff) and for the shell scripts (the bats suites under `test/`) run anywhere
+via `mise run test:fast` — no Termux, no Docker (see Dev environment). The end-to-end
 behaviors (real binary, dispatch, install) need the container, split across two
 tasks:
 
@@ -205,8 +206,8 @@ vars **inline** in the `bash -c` string instead.
 
 - **`pr.yml`** (`pull_request`): four jobs, each calling a reusable workflow.
   - `ci`: tooling's `ci.yml`, which runs the `build:ci` aggregate gtb
-    generates, the `test:*:fast` suites (greatest via `zig`, `install.sh`'s
-    helpers via bats), on Ubuntu and, through `gtb termux run`, in a Termux
+    generates, the `test:*:fast` suites (greatest via `zig`, the shell scripts via
+    bats), on Ubuntu and, through `gtb termux run`, in a Termux
     container (`termux-packages` gives it Termux's `clang`, `dpkg` and `zig`).
     `coverage: false`, since neither suite measures any.
   - `e2e`: the repo's own `e2e.yml`, below.

@@ -32,6 +32,7 @@ GLIBC_LD="$GLIBC_PREFIX/lib/ld-linux-aarch64.so.1"
 OPT_DIR="$PREFIX/opt/claude-code-termux"
 CURRENT="$OPT_DIR/current"
 CONF="$PREFIX/etc/claude-code-termux.conf"
+CONF_D="$PREFIX/etc/claude-code-termux.conf.d"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
@@ -52,7 +53,7 @@ CURL=(curl -fsSL --retry "${CLAUDE_CODE_DL_RETRIES:-3}" --retry-delay 2 --retry-
 # root still loads it.
 # shellcheck source=/dev/null
 . "$(dirname -- "${BASH_SOURCE[0]}")/config.sh"
-claude_code_load_config "$CONF"
+claude_code_load_config "$CONF" "$CONF_D"
 
 # patchelf is itself a glibc binary with a patched ELF interpreter, so a clean
 # `patchelf --version` confirms the exec path the Claude binary needs. The error

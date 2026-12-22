@@ -164,6 +164,10 @@ test_bootstrap_installed() {
   assertTrue 'bootstrap.sh installed + executable' \
     "[ -x '$PREFIX/libexec/claude-code-termux/bootstrap.sh' ]"
 }
+test_config_dropin_dir_installed() {
+  assertTrue 'claude-code-termux.conf.d installed' \
+    "[ -d '$PREFIX/etc/claude-code-termux.conf.d' ]"
+}
 test_runtime_deps_installed() {
   assertTrue 'jq on PATH' 'command -v jq >/dev/null'
   assertTrue 'patchelf installed' "[ -x '$patchelf' ]"

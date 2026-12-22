@@ -53,6 +53,25 @@ CLAUDE_CODE_VERSION=2.1.153
 then run `claude-code-termux-update`. The `CLAUDE_CODE_VERSION` environment
 variable overrides the config file for one-off installs.
 
+### Configuring from a drop-in file
+
+A tool that manages the configuration, such as a dotfile manager, should write
+a drop-in rather than edit `claude-code-termux.conf`. That file is a conffile,
+so editing it makes the next upgrade stop at dpkg's prompt, which
+`apt-get install -y` doesn't answer. The package reads every
+`$PREFIX/etc/claude-code-termux.conf.d/*.conf` after the conffile, in lexical
+order, and owns none of them. Each takes plain `KEY=value` lines, as the
+conffile does:
+
+```sh
+# $PREFIX/etc/claude-code-termux.conf.d/50-dotfiles.conf
+CLAUDE_CODE_VERSION=2.1.153
+```
+
+Precedence, highest first: the environment, the drop-ins, then
+`claude-code-termux.conf`. Written before the package is installed, a drop-in
+also governs the first install.
+
 ### Caching the Claude Code download
 
 The binary is ~240 MB. To avoid re-downloading it on reinstalls or version

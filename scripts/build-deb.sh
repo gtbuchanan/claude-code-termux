@@ -73,6 +73,9 @@ install -d "$stage/$PREFIX_REL/bin"
 install -d "$stage/$PREFIX_REL/lib/$PKG"
 install -d "$stage/$PREFIX_REL/libexec/$PKG"
 install -d "$stage/$PREFIX_REL/etc"
+# Drop-ins go here. The package ships the directory and no file in it, so dpkg
+# never prompts about one on upgrade.
+install -d "$stage/$PREFIX_REL/etc/$PKG.conf.d"
 install -d "$stage/$PREFIX_REL/share/doc/$PKG"
 install -m 0755 "$build/claude" "$stage/$PREFIX_REL/bin/claude"
 # The wrapper LD_PRELOADs these; the paths baked into it must match.
