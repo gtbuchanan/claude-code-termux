@@ -18,6 +18,10 @@
 #   bootstrap.sh update      Re-fetch only if the resolved version differs from
 #                            the installed one (idempotent; safe to schedule).
 #   bootstrap.sh --force     Re-download and re-patch the resolved version.
+#   bootstrap.sh status      Print whether a binary is installed, its version
+#                            and whether its interpreter is patched, as JSON.
+#                            Read-only, and never reaches the network.
+#   bootstrap.sh remove      Delete the fetched binaries, as postrm does.
 #
 set -euo pipefail
 
@@ -195,12 +199,26 @@ update)
     fetch "$v"
   fi
   ;;
+status)
+  if [ -e "$CURRENT" ]; then
+    installed=$(readlink "$CURRENT")
+    interpreter=$(LD_PRELOAD='' "$PATCHELF" --print-interpreter "$CURRENT" 2>/dev/null || true)
+    jq -cn --arg version "${installed#claude-}" \
+      --argjson patched "$([ "$interpreter" = "$GLIBC_LD" ] && echo true || echo false)" \
+      '{_exist: true, version: $version, patched: $patched}'
+  else
+    echo '{"_exist":false}'
+  fi
+  ;;
+remove)
+  rm -rf "$OPT_DIR"
+  ;;
 --force | force)
   v="$(resolve_version)"
   rm -f "$OPT_DIR/claude-$v" "$CURRENT"
   fetch "$v"
   ;;
 *)
-  die "usage: bootstrap.sh [ensure|update|--force]"
+  die "usage: bootstrap.sh [ensure|update|--force|status|remove]"
   ;;
 esac

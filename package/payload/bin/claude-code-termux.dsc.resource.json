@@ -1,0 +1,78 @@
+{
+  "$schema": "https://aka.ms/dsc/schemas/v3/bundled/resource/manifest.json",
+  "type": "ClaudeCodeTermux/Binary",
+  "version": "@VERSION@",
+  "description": "The Claude Code binary claude-code-termux downloads and patches to run on Termux.",
+  "get": {
+    "executable": "claude-code-termux-update",
+    "args": [
+      "--dsc",
+      "get"
+    ],
+    "input": "stdin"
+  },
+  "test": {
+    "executable": "claude-code-termux-update",
+    "args": [
+      "--dsc",
+      "test"
+    ],
+    "input": "stdin",
+    "return": "state"
+  },
+  "set": {
+    "executable": "claude-code-termux-update",
+    "args": [
+      "--dsc",
+      "set"
+    ],
+    "input": "stdin",
+    "implementsPretest": false,
+    "return": "state"
+  },
+  "schema": {
+    "embedded": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "_exist": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the binary should be installed. false removes it, leaving the package installed."
+        },
+        "version": {
+          "type": "string",
+          "description": "The Claude Code version to install, such as 2.1.153. Required unless _exist is false."
+        },
+        "patched": {
+          "type": "boolean",
+          "readOnly": true,
+          "description": "Whether the installed binary's interpreter is Termux's glibc loader."
+        },
+        "_inDesiredState": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "readOnly": true
+        }
+      },
+      "if": {
+        "properties": {
+          "_exist": {
+            "const": false
+          }
+        },
+        "required": [
+          "_exist"
+        ]
+      },
+      "else": {
+        "required": [
+          "version"
+        ]
+      }
+    }
+  }
+}

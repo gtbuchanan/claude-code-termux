@@ -170,6 +170,12 @@ test_prerm_installed() {
   assertTrue 'prerm installed + executable' \
     "[ -x '$PREFIX/var/lib/dpkg/info/claude-code-termux.prerm' ]"
 }
+test_dsc_manifest_installed_with_version() {
+  local manifest="$PREFIX/bin/claude-code-termux.dsc.resource.json"
+  assertTrue 'DSC manifest installed beside the update command' "[ -f '$manifest' ]"
+  assertEquals 'DSC manifest carries the package version' \
+    "$(dpkg-query -W -f='${Version}' claude-code-termux)" "$(jq -r .version "$manifest")"
+}
 test_config_dropin_dir_installed() {
   assertTrue 'claude-code-termux.conf.d installed' \
     "[ -d '$PREFIX/etc/claude-code-termux.conf.d' ]"

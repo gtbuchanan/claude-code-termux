@@ -222,6 +222,34 @@ doc walks through it, backed by the
 [version pins](https://github.com/gtbuchanan/dotfiles/blob/main/home/.chezmoidata/claude-code.yaml)
 and [install script](https://github.com/gtbuchanan/dotfiles/blob/main/home/.chezmoiscripts/android/run_onchange_after_claude-code-install.sh.tmpl).
 
+### Converging the Claude Code binary with DSC
+
+The package ships a [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
+resource, `ClaudeCodeTermux/Binary`, whose manifest `dsc` discovers in
+`$PREFIX/bin`:
+
+```yaml
+$schema: https://aka.ms/dsc/schemas/v3/bundled/config/document.json
+resources:
+  - name: Claude Code
+    type: ClaudeCodeTermux/Binary
+    properties:
+      version: 2.1.153
+```
+
+`test` compares the installed version and its patched interpreter without
+reaching the network. `set` installs the version and fails when it can't fetch
+it. Both need `version` unless `_exist` is `false`, which removes the binary
+and leaves the package installed. A device with no binary reports `_exist:
+false`.
+
+`dsc` fails a whole document that names a resource type it can't find, so
+install the package in a run before the one that applies this document. A
+[drop-in](#configuring-from-a-drop-in-file) pinning the same version is
+optional. Written before that install, it makes the install fetch the pinned
+version rather than the latest, which `set` would otherwise download again. It
+also keeps a manual `claude-code-termux-update` on the pin between `dsc` runs.
+
 ## Uninstall
 
 ```bash

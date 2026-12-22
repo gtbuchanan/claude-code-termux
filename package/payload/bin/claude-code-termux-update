@@ -11,7 +11,66 @@
 # Pass --force to re-download and re-patch even when the version is unchanged
 # (e.g. to repair a corrupted binary or re-apply after a failed patch).
 #
+# Pass --dsc <operation> to run the ClaudeCodeTermux/Binary DSC resource's
+# operation, with its instance as JSON on stdin.
+#
 LIBEXEC="${PREFIX:-/data/data/com.termux/files/usr}/libexec/claude-code-termux"
+
+# The DSC resource's operations (claude-code-termux.dsc.resource.json): read an
+# instance as JSON on stdin and answer in JSON on stdout. get and test only read
+# state, so they skip the symlink reconcile below; set runs it as an update
+# would.
+dsc() { # $1 = operation
+  local instance fields exist version state
+  # Checked before reading stdin, which a bare --dsc would otherwise wait on.
+  case "$1" in
+  get | test | set) ;;
+  *)
+    echo "claude-code-termux-update: unknown DSC operation '$1'." >&2
+    return 1
+    ;;
+  esac
+  instance=$(cat)
+  if ! fields=$(jq -r '"\(._exist != false) \(.version // "")"' <<<"$instance" 2>/dev/null); then
+    echo "claude-code-termux-update: the DSC instance is not valid JSON." >&2
+    return 1
+  fi
+  # No input means the defaults: the binary should exist, at no set version.
+  read -r exist version <<<"${fields:-true}"
+  # get only reports state. test and set need the version of a binary that
+  # should exist: an unpinned instance would have to resolve the latest release,
+  # so every test would reach the network.
+  if [ "$1" != get ] && [ "$exist" = true ] && [ -z "$version" ]; then
+    echo "claude-code-termux-update: DSC $1 needs a version." >&2
+    return 1
+  fi
+  if [ "$1" = set ] && [ "$exist" = false ]; then
+    "$LIBEXEC/bootstrap.sh" remove >&2 || return
+  elif [ "$1" = set ]; then
+    "$LIBEXEC/link-native.sh" >&2 || true
+    # `update` fetches the version when it differs; `ensure` then repairs the
+    # interpreter, which `update` skips when the version already matches.
+    # Their progress goes to stderr, since dsc reads stdout as the result.
+    CLAUDE_CODE_VERSION="$version" "$LIBEXEC/bootstrap.sh" update >&2 &&
+      CLAUDE_CODE_VERSION="$version" "$LIBEXEC/bootstrap.sh" ensure >&2 ||
+      return
+  fi
+  state=$("$LIBEXEC/bootstrap.sh" status) || return
+  case "$1" in
+  test)
+    jq -c --arg version "$version" --argjson exist "$exist" \
+      '. + {_inDesiredState: (if $exist
+        then ._exist and .version == $version and .patched
+        else ._exist | not end)}' <<<"$state"
+    ;;
+  *) printf '%s\n' "$state" ;;
+  esac
+}
+
+if [ "${1:-}" = --dsc ]; then
+  dsc "${2:-}"
+  exit
+fi
 
 # Repair the native-install symlink (~/.local/bin/claude) if anything clobbered
 # it, then run the version-aware update/patch engine. Best-effort: never block

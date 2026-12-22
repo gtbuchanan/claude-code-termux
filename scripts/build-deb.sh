@@ -87,6 +87,10 @@ install -m 0644 "$build/execpath-redirect.so" "$stage/$PREFIX_REL/lib/$PKG/execp
 # into settings.json must match.
 install -m 0644 "$build/launcher-redirect.so" "$stage/$PREFIX_REL/lib/$PKG/launcher-redirect.so"
 install -m 0755 "$root/package/payload/bin/claude-code-termux-update" "$stage/$PREFIX_REL/bin/claude-code-termux-update"
+# dsc discovers resource manifests on PATH, so this one sits beside the command
+# it runs.
+sed "s/@VERSION@/$VERSION/" "$root/package/payload/bin/claude-code-termux.dsc.resource.json" \
+  >"$stage/$PREFIX_REL/bin/claude-code-termux.dsc.resource.json"
 install -m 0755 "$root/package/payload/libexec/bootstrap.sh" "$stage/$PREFIX_REL/libexec/$PKG/bootstrap.sh"
 install -m 0755 "$root/package/payload/libexec/link-native.sh" "$stage/$PREFIX_REL/libexec/$PKG/link-native.sh"
 install -m 0644 "$root/package/payload/libexec/config.sh" "$stage/$PREFIX_REL/libexec/$PKG/config.sh"
