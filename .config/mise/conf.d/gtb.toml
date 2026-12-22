@@ -32,6 +32,10 @@ minimum_release_age = "3d"
 # gtb's own releases are exempt: a fresh one is the one a repository waits for.
 minimum_release_age_excludes = ["github:gtbuchanan/*", "npm:@gtbuchanan/*"]
 
+[tasks."build:ci"]
+depends = ["test:*:fast"]
+description = "Run the build:ci tasks"
+
 [tasks."hk:all"]
 description = "Run hk across all files (fixes locally, checks in CI)"
 run = "gtb hk all"
@@ -39,3 +43,7 @@ run = "gtb hk all"
 [tasks."hk:base"]
 description = "Run hk on files changed from a base ref (fixes locally, checks in CI)"
 run = "gtb hk base"
+
+[tasks."test:bats:fast"]
+description = "Run gtb's test:bats:fast"
+run = "gtb task test:bats:fast"
