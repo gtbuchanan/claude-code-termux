@@ -567,15 +567,17 @@ prompt_date() {
   rm -f "$1"/req-*
   TZ=$2 ANTHROPIC_API_KEY=sk-ant-e2e ANTHROPIC_BASE_URL="http://127.0.0.1:$(cat "$1/port")" \
     timeout 60 "$PREFIX/bin/claude" -p hi >/dev/null 2>&1
-  cat "$1"/req-* 2>/dev/null | grep -oE "Today's date is [0-9]{4}-[0-9]{2}-[0-9]{2}" | head -1
+  cat "$1"/req-* 2>/dev/null | grep -oE "Today's date is [0-9]{4}-[0-9]{2}-[0-9]{2}" |
+    head -1 | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}'
 }
 
 # The TZ fix holds only if Bun resolves a zone name from its bundled ICU data,
 # since Termux ships no zoneinfo files. Since 2.1.353 the binary runs no injected
 # code (BUN_OPTIONS preloads and BUN_BE_BUN are ignored), so this reads the date
 # Claude puts in its system prompt, sent to a mock API, under two zones 26 hours
-# apart. Their dates differ at every moment; a zone Bun couldn't resolve falls
-# back to UTC, giving both the same one.
+# apart, so UTC+14's date is always the later one. A zone Bun couldn't resolve
+# falls back to UTC, giving both the same date, or the opposite order if the two
+# runs straddle UTC midnight.
 test_binary_resolves_tz_zone_name() {
   local dir mock east west
   dir=$(mktemp -d)
@@ -604,9 +606,11 @@ EOF
   east=$(prompt_date "$dir" Pacific/Kiritimati)
   west=$(prompt_date "$dir" Etc/GMT+12)
   kill "$mock"
-  assertContains 'prompt date read under UTC+14' "$east" "Today's date is "
-  assertContains 'prompt date read under UTC-12' "$west" "Today's date is "
-  assertNotEquals 'binary resolves TZ zone names' "$east" "$west"
+  assertNotNull 'prompt date read under UTC+14' "$east"
+  assertNotNull 'prompt date read under UTC-12' "$west"
+  # ISO dates order as strings
+  [[ $east > $west ]]
+  assertTrue "binary resolves TZ zone names (UTC+14 $east, UTC-12 $west)" $?
 }
 
 # Conditional update: claude-code-termux-update must re-fetch ONLY when the
