@@ -81,6 +81,7 @@ publish the binary; the `.deb` contains no Anthropic bytes.
 | `package/postrm` | Removes the fetched binary, the native-path symlink, and the launcher shim's `env.LD_PRELOAD` entry on uninstall (skip the settings edit via `CLAUDE_CODE_SKIP_SETTINGS`). |
 | `package/payload/bin/claude-code-termux-update` | Reconcile the native-path symlink (`link-native.sh`), then re-patch only if the version changed (`bootstrap.sh update`; schedulable). `--force` to re-apply. |
 | `package/payload/libexec/bootstrap.sh` | Resolve / download (`curl --retry`, optional `CLAUDE_CODE_CACHE_DIR`) / verify / `patchelf` engine. |
+| `package/payload/libexec/config.sh` | The one configuration loader, sourced (never executed) by every script that reads a key, so they agree on precedence: environment over the conffile. Found beside `bootstrap.sh` rather than under `$PREFIX`, so a fake-`PREFIX` caller still loads it. |
 | `package/payload/libexec/link-native.sh` | Idempotent native-path symlink (`~/.local/bin/claude` → launcher) reconcile, shared by `postinst` and the update command. |
 | `package/payload/etc/claude-code-termux.conf` | `CLAUDE_CODE_VERSION` pin + `CLAUDE_CODE_CACHE_DIR` (both empty by default). |
 | `src/claude-wrapper.c` | The C launcher (binary, tmpdir, and shim paths baked in at compile). `claude_wrapper_run()` takes its exec function as a parameter — a seam the unit tests fake. |

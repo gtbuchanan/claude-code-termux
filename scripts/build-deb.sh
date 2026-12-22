@@ -85,6 +85,7 @@ install -m 0644 "$build/launcher-redirect.so" "$stage/$PREFIX_REL/lib/$PKG/launc
 install -m 0755 "$root/package/payload/bin/claude-code-termux-update" "$stage/$PREFIX_REL/bin/claude-code-termux-update"
 install -m 0755 "$root/package/payload/libexec/bootstrap.sh" "$stage/$PREFIX_REL/libexec/$PKG/bootstrap.sh"
 install -m 0755 "$root/package/payload/libexec/link-native.sh" "$stage/$PREFIX_REL/libexec/$PKG/link-native.sh"
+install -m 0644 "$root/package/payload/libexec/config.sh" "$stage/$PREFIX_REL/libexec/$PKG/config.sh"
 install -m 0644 "$root/package/payload/etc/claude-code-termux.conf" "$stage/$PREFIX_REL/etc/$PKG.conf"
 install -m 0644 "$root/README.md" "$stage/$PREFIX_REL/share/doc/$PKG/README.md"
 

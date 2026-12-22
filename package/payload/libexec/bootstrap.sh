@@ -46,17 +46,13 @@ die() {
 # transient glitch, so it should fail loudly.
 CURL=(curl -fsSL --retry "${CLAUDE_CODE_DL_RETRIES:-3}" --retry-delay 2 --retry-connrefused)
 
-# Config file may set CLAUDE_CODE_VERSION (empty = track latest) and
-# CLAUDE_CODE_CACHE_DIR (empty = no cache). Environment variables of the same
-# name take precedence over the file.
-if [ -r "$CONF" ]; then
-  _env_version="${CLAUDE_CODE_VERSION:-}"
-  _env_cache="${CLAUDE_CODE_CACHE_DIR:-}"
-  # shellcheck source=/dev/null
-  . "$CONF"
-  [ -n "$_env_version" ] && CLAUDE_CODE_VERSION="$_env_version"
-  [ -n "$_env_cache" ] && CLAUDE_CODE_CACHE_DIR="$_env_cache"
-fi
+# Configuration may set CLAUDE_CODE_VERSION (empty = track latest) and
+# CLAUDE_CODE_CACHE_DIR (empty = no cache). The loader is found beside this
+# script rather than under $PREFIX, so a caller that points PREFIX at a fake
+# root still loads it.
+# shellcheck source=/dev/null
+. "$(dirname -- "${BASH_SOURCE[0]}")/config.sh"
+claude_code_load_config "$CONF"
 
 # patchelf is itself a glibc binary with a patched ELF interpreter, so a clean
 # `patchelf --version` confirms the exec path the Claude binary needs. The error
