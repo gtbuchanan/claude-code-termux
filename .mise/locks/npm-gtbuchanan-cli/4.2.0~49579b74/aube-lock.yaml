@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@gtbuchanan/cli':
-        specifier: 4.1.0
-        version: 4.1.0(typescript@7.1.2)
+        specifier: 4.2.0
+        version: 4.2.0(typescript@7.1.2)
 
 packages:
 
@@ -30,8 +30,8 @@ packages:
     resolution: {integrity: sha512-UmpOTft7EIMCJRpLy5oy8rLNXdyhTBMMOaNi5t4B/2zEiluyys3pKc1jBXDE22SXmmwMgKtJ/m2qxgD/w1iJJA==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-  '@gtbuchanan/cli@4.1.0':
-    resolution: {integrity: sha512-Q+THwYdEcnjhoaA4KYvu1vuSbcIQFJ5XYssvo1wxHc3B8M/nY8F+4WztpRhThXTc9NSrgxF8XBMZh6UdOqqqmA==}
+  '@gtbuchanan/cli@4.2.0':
+    resolution: {integrity: sha512-fHeo/dcyB1tBXMC1syqlaJ8VCeArm313lfBYbyt2tdM4/efxMZS7rnrxARsG8GlFdIptDyEGgwoAU7DTCNEtSA==}
     engines: {node: '>=24.0.0'}
     hasBin: true
     peerDependencies:
@@ -308,7 +308,7 @@ snapshots:
 
   '@changesets/types@7.1.0': {}
 
-  '@gtbuchanan/cli@4.1.0(typescript@7.1.2)':
+  '@gtbuchanan/cli@4.2.0(typescript@7.1.2)':
     dependencies:
       '@changesets/config': 4.1.0
       bats: 1.13.0
