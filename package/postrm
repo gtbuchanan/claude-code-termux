@@ -7,6 +7,9 @@
 # hold the user's own edits.
 #
 # CLAUDE_CODE_SKIP_SETTINGS  leave settings.json untouched, as postinst does.
+#                            Read from the environment alone: dpkg deletes
+#                            libexec/config.sh before postrm runs, so drop-ins
+#                            and the conffile are out of reach.
 #
 set -e
 

@@ -125,7 +125,9 @@ current version (e.g. to repair a corrupted binary).
 ### Settings merged into `~/.claude/settings.json`
 
 On install the package merges two keys Claude needs on Termux (skip with
-`CLAUDE_CODE_SKIP_SETTINGS=1`, e.g. when a dotfile manager owns the file):
+`CLAUDE_CODE_SKIP_SETTINGS=1` in the environment or a
+[drop-in](#configuring-from-a-drop-in-file), e.g. when a dotfile manager owns
+the file):
 
 - `env.LD_PRELOAD` → `launcher-redirect.so:libtermux-exec-ld-preload.so`.
   Re-arms termux-exec for **subprocesses** so `#!/usr/bin/env …` shebangs
@@ -196,6 +198,9 @@ Drive the install from a dotfile manager and own `settings.json` yourself by
 skipping the package's merge (`CLAUDE_CODE_SKIP_SETTINGS=1`) so your dotfiles
 become the single source for the
 [keys it would otherwise add](#settings-merged-into-claudesettingsjson).
+Write the skip and any version pin to a
+[drop-in](#configuring-from-a-drop-in-file) before installing, and the
+package reads them without your installer setting apt's environment.
 
 For a worked example, the author's dotfiles install the package with
 [chezmoi](https://www.chezmoi.io), pinning both versions for
@@ -215,8 +220,9 @@ This removes the launcher, the downloaded binary, and the native-path symlink
 (`~/.local/bin/claude`, only if it still points at the launcher). In
 `~/.claude/settings.json` it removes only the launcher shim's entry from
 `env.LD_PRELOAD`, since a preload naming a missing library stops every
-subprocess from starting; set `CLAUDE_CODE_SKIP_SETTINGS=1` to leave the file
-untouched.
+subprocess from starting; set `CLAUDE_CODE_SKIP_SETTINGS=1` in the environment
+to leave the file untouched. A drop-in doesn't reach the uninstall, which runs
+after dpkg has deleted the package's configuration loader.
 
 ## Prerequisites
 

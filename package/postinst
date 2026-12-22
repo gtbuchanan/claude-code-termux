@@ -4,6 +4,9 @@
 # download + patch the binary so `claude` works immediately. The compiled
 # launcher cannot self-fetch, so the binary must exist before first use.
 #
+# Both keys come from the environment, a drop-in or the conffile, through the
+# loader bootstrap.sh shares (libexec/config.sh):
+#
 # CLAUDE_CODE_SKIP_SETTINGS  skip the settings merge (e.g. when a dotfile
 #                            manager owns settings.json).
 # CLAUDE_CODE_VERSION        pin the version to fetch (else: latest).
@@ -16,6 +19,11 @@ SETTINGS="${CLAUDE_CODE_SETTINGS:-$HOME/.claude/settings.json}"
 BOOTSTRAP="$PREFIX/libexec/claude-code-termux/bootstrap.sh"
 LINK_NATIVE="$PREFIX/libexec/claude-code-termux/link-native.sh"
 LAUNCHER_SHIM="$PREFIX/lib/claude-code-termux/launcher-redirect.so"
+
+# shellcheck source=/dev/null
+. "$PREFIX/libexec/claude-code-termux/config.sh"
+claude_code_load_config "$PREFIX/etc/claude-code-termux.conf" \
+  "$PREFIX/etc/claude-code-termux.conf.d"
 
 # termux-exec's LD_PRELOAD interposer is named `libtermux-exec-ld-preload.so` on
 # modern (2.x) termux-exec and `libtermux-exec.so` on older (1.x). Echo the first

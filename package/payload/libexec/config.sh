@@ -14,7 +14,7 @@
 # function, so a `declare` or `local` makes its variable local to the loader,
 # and the value is discarded on return.
 
-CLAUDE_CODE_CONFIG_KEYS=(CLAUDE_CODE_CACHE_DIR CLAUDE_CODE_VERSION)
+CLAUDE_CODE_CONFIG_KEYS=(CLAUDE_CODE_CACHE_DIR CLAUDE_CODE_SKIP_SETTINGS CLAUDE_CODE_VERSION)
 
 # Print the drop-ins in $1, NUL-terminated, in bytewise order whatever the
 # user's locale. LC_ALL overrides LC_COLLATE, so setting only the latter would

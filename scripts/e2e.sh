@@ -220,6 +220,8 @@ _run_isolated_postinst() { # $1 = fake root; caller pre-creates $1/lib/*
   printf '#!%s\nexit 0\n' "$PREFIX/bin/bash" \
     >"$root/libexec/claude-code-termux/bootstrap.sh"
   chmod +x "$root/libexec/claude-code-termux/"*.sh
+  # postinst sources the real loader from its PREFIX.
+  cp "$PWD/package/payload/libexec/config.sh" "$root/libexec/claude-code-termux/"
   PREFIX="$root" HOME="$root/home" bash "$PWD/package/postinst" configure 2>/dev/null
 }
 test_postinst_falls_back_to_legacy_preload_lib() {
