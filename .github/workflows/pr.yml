@@ -1,0 +1,49 @@
+---
+# A push supersedes the PR's earlier runs. The group needs its own `-caller`
+# part: inside a called workflow `github.workflow` is still this workflow's
+# name, so a group a reusable builds from it would otherwise match this one.
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number }}
+
+jobs:
+  ci:
+    name: CI
+    permissions:
+      contents: read
+      # Codecov Upload asks for it, and GitHub checks a called job's
+      # permissions before the run, even a job that coverage: false skips
+      id-token: write
+    uses: gtbuchanan/tooling/.github/workflows/ci.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+    with:
+      coverage: false # greatest and bats measure none
+      run-e2e: false # no package publishes a tarball to test
+      termux: true # the unit suites in the userland the launcher runs in
+      termux-packages: clang dpkg zig # Termux's builds of the tools the suites run
+
+  dependencies:
+    name: Dependencies
+    permissions:
+      contents: read
+      pull-requests: write # Dependency Review posts a PR comment
+    uses: gtbuchanan/tooling/.github/workflows/dependency-review.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+
+  e2e:
+    name: E2E
+    uses: ./.github/workflows/e2e.yml
+
+  pre-commit:
+    name: Pre-Commit
+    # hk resolves gtb and the linters from mise, with no pnpm install
+    uses: gtbuchanan/tooling/.github/workflows/pre-commit.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+
+name: PR
+
+# The pull-request pipeline: tooling's CI over the unit suites, the .deb's
+# build and e2e, dependency review, and the diff-based pre-commit hooks.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read

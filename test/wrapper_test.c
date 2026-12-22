@@ -10,7 +10,7 @@
  * wrapper is compiled with -DCLAUDE_WRAPPER_NO_MAIN so its main() doesn't
  * collide with greatest's here.
  *
- * The sentinel literals baked into the wrapper (see mise-tasks/test/greatest)
+ * The sentinel literals baked into the wrapper (see mise-tasks/test/greatest/fast)
  * need not exist on disk because exec is faked.
  */
 #define _GNU_SOURCE

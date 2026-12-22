@@ -120,7 +120,7 @@ npm and pipx tools lock their dependency graphs in sidecars under
   base ref (default `origin/main`). Append `-- -S <step>` to target one step.
 - `mise run test:fast` — the fast, host-native unit suites (no Termux/Docker,
   milliseconds); an aggregator over two focused tasks you can also run alone:
-  - `mise run test:greatest` — the C launcher: compiles `src/claude-wrapper.c`
+  - `mise run test:greatest:fast` — the C launcher: compiles `src/claude-wrapper.c`
     with mise's `zig` and runs it directly (defaults to `-v`, per-test names).
     On a Termux device it targets zig's bundled musl, since zig has no bionic.
   - `mise run test:bats:fast` — `install.sh`'s pure helpers, via gtb's bats
@@ -202,34 +202,36 @@ vars **inline** in the `bash -c` string instead.
 
 ## CI/CD
 
-- **`ci.yml`** (`pull_request` + `workflow_call`): a `pre-commit` job that calls
-  the shared `tooling/.github/workflows/pre-commit.yml` reusable (PR-only — the
-  reusable diffs against the PR base, so it's skipped on push/schedule
-  `workflow_call` invocations); a `unit` job that runs `mise run test:fast`
-  (the launcher tests build + run natively via `zig`, the `install.sh` tests via
-  shUnit2 — no container, fast, arch-independent); plus the `compile` and `e2e`
-  jobs. `compile` runs `mise run
-  compile` and uploads the `.deb` as an artifact; `e2e` (`needs: compile`)
-  downloads it and runs `mise run test:e2e` — so a compile break and an
-  install/behavior break surface as distinct job failures. Both go through the
-  same mise tasks (→ `scripts/docker-run.sh`) a dev host uses, so the container
-  plumbing lives in one place. They run on a **native arm64** runner
-  (`ubuntu-24.04-arm`) — no QEMU, so the aarch64 container runs natively. The
-  `workflow_call` `claude_version` input (empty = latest) pins which Claude
-  Code version `e2e` installs.
+- **`pr.yml`** (`pull_request`): four jobs, each calling a reusable workflow.
+  - `ci`: tooling's `ci.yml`, which runs the `build:ci` aggregate gtb
+    generates, the `test:*:fast` suites (greatest via `zig`, `install.sh`'s
+    helpers via bats), on Ubuntu and, through `gtb termux run`, in a Termux
+    container (`termux-packages` gives it Termux's `clang`, `dpkg` and `zig`).
+    `coverage: false`, since neither suite measures any.
+  - `e2e`: the repo's own `e2e.yml`, below.
+  - `dependencies` and `pre-commit`: tooling's dependency review and its
+    diff-based hk run (`mise run hk:base`, with gtb and the linters from mise).
+- **`e2e.yml`** (`workflow_call` only): `compile` runs `mise run compile` and
+  uploads the `.deb` as an artifact; `e2e` (`needs: compile`) downloads it and
+  runs `mise run test:e2e`, so a compile break and an install/behavior break
+  surface as distinct failures. Both go through the same mise tasks (→
+  `scripts/docker-run.sh`) a dev host uses, on a **native arm64** runner, so
+  the aarch64 container runs without QEMU. The `claude_version` input (empty =
+  latest) pins which Claude Code version `e2e` installs.
 - **`release-watch.yml`** (`schedule: daily` + `workflow_dispatch`): polls
   Anthropic's release channel (the endpoint `bootstrap.sh` resolves against),
   and on a **new** version — gated by an `actions/cache` key per version so it
-  runs once per release — calls `ci.yml` pinned to that version. The cache is
+  runs once per release — calls `e2e.yml` pinned to that version. The cache is
   saved only on success (a break is retried daily); a failure opens a
   deduplicated issue. This catches a new Claude Code release breaking one of the
   fixes — a Bun/runtime change the shims no longer cover, or an ELF layout
   `patchelf` chokes on — within a day of release.
-- **`cd.yml`** (`push: main`): reuses `ci.yml`, then a `release` job **gated by
-  the `release` GitHub Environment** (configure required reviewers in repo
-  settings for the gate to pause) downloads the built artifact and publishes a
-  GitHub release. It does **not** rebuild — it ships the exact bytes that were
-  tested; the version is read from the `.deb` filename.
+- **`release.yml`** (`push: main`): runs `ci` and `e2e` as `pr.yml` does, then a
+  `release` job **gated by the `release` GitHub Environment** (configure
+  required reviewers in repo settings for the gate to pause) downloads the
+  `.deb` `e2e` built and publishes a GitHub release. It does **not** rebuild —
+  it ships the exact bytes that were tested; the version is read from the
+  `.deb` filename.
 
 ## Conventions
 

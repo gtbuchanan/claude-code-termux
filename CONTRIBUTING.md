@@ -73,7 +73,7 @@ on-device at install time, never rehosted. Never commit or publish that binary.
 
 CalVer `YYYY.M.<counter>`, where `<counter>` is the CI run number or `0`
 locally. There is **no version file to bump**. Releases are cut by approving the
-`release` environment gate on a push to `main`; `cd.yml` ships the exact
+`release` environment gate on a push to `main`; `release.yml` ships the exact
 artifact that CI built and tested — it does not rebuild.
 
 [mise]: https://mise.jdx.dev

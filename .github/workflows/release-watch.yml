@@ -1,7 +1,7 @@
 name: Release watch
 
-# Polls Anthropic's Claude Code release channel and runs the full build/test
-# against any newly-released version. The fixes all ride on how the shipped
+# Polls Anthropic's Claude Code release channel and runs the .deb's build and
+# e2e against any newly-released version. The fixes all ride on how the shipped
 # binary behaves — the Bun runtime the shims interpose on, and the ELF layout
 # patchelf rewrites — so a release can break them; this surfaces that within a
 # day of publication instead of when a user next installs. An actions/cache key
@@ -16,9 +16,16 @@ on:
 permissions:
   contents: read
 
+# A manual run waits for a scheduled one rather than racing it. The group needs
+# its own `-caller` part: inside a called workflow `github.workflow` is still
+# this workflow's name.
+concurrency:
+  group: ${{ github.workflow }}-caller
+
 jobs:
   detect:
-    runs-on: ubuntu-latest
+    name: Detect
+    runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       fresh: ${{ steps.gate.outputs.fresh }}
@@ -26,7 +33,6 @@ jobs:
       - name: Resolve latest Claude Code version
         id: resolve
         run: |
-          set -eu
           # Same source of truth bootstrap.sh's resolve_version() uses.
           v=$(curl -fsSL --retry 3 \
             https://downloads.claude.ai/claude-code-releases/latest \
@@ -36,6 +42,7 @@ jobs:
             *) echo "unexpected version string: '$v'" >&2; exit 1 ;;
           esac
           echo "version=$v" >> "$GITHUB_OUTPUT"
+        shell: bash
 
       - name: Check tested-version cache
         id: cache
@@ -51,7 +58,6 @@ jobs:
           VERSION: ${{ steps.resolve.outputs.version }}
           HIT: ${{ steps.cache.outputs.cache-hit }}
         run: |
-          set -eu
           if [ "$HIT" = 'true' ]; then
             echo "Claude Code $VERSION already verified — skipping."
             echo "fresh=false" >> "$GITHUB_OUTPUT"
@@ -59,38 +65,50 @@ jobs:
             echo "Claude Code $VERSION is new — verifying."
             echo "fresh=true" >> "$GITHUB_OUTPUT"
           fi
+        shell: bash
+    timeout-minutes: 5
 
-  # Reuse the exact PR/CD pipeline, pinned to the detected version so we record
-  # what we actually tested (not whatever "latest" resolves to mid-run).
+  # The .deb's build and e2e, pinned to the detected version so we record what
+  # we actually tested (not whatever "latest" resolves to mid-run).
   verify:
     needs: detect
-    if: needs.detect.outputs.fresh == 'true'
-    uses: ./.github/workflows/ci.yml
+    if: ${{ needs.detect.outputs.fresh == 'true' }}
+    uses: ./.github/workflows/e2e.yml
     with:
       claude_version: ${{ needs.detect.outputs.version }}
 
   # Record the pass so tomorrow's run skips this version (saved only on success,
   # so a failure is retried daily until fixed).
   record:
+    name: Record
     needs: [detect, verify]
-    if: needs.detect.outputs.fresh == 'true' && needs.verify.result == 'success'
-    runs-on: ubuntu-latest
+    if: ${{ needs.detect.outputs.fresh == 'true' && needs.verify.result == 'success' }}
+    runs-on: ubuntu-26.04
     steps:
       - name: Mark version verified
-        run: mkdir -p .claude-tested && echo "${{ needs.detect.outputs.version }}" > .claude-tested/version
+        env:
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: mkdir -p .claude-tested && echo "$VERSION" > .claude-tested/version
+        shell: bash
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .claude-tested
           key: claude-tested-${{ needs.detect.outputs.version }}
+    timeout-minutes: 5
 
   # File a tracked, deduplicated issue when a new release breaks the pipeline.
+  # !cancelled() lets it run after verify fails, which GitHub otherwise skips.
   notify:
+    name: Notify
     needs: [detect, verify]
-    if: needs.detect.outputs.fresh == 'true' && needs.verify.result == 'failure'
-    runs-on: ubuntu-latest
+    if: >-
+      ${{ !cancelled()
+      && needs.detect.outputs.fresh == 'true'
+      && needs.verify.result == 'failure' }}
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
-      issues: write
+      issues: write # opens the tracking issue
     steps:
       - name: Open an issue (deduped by title)
         env:
@@ -98,7 +116,6 @@ jobs:
           VERSION: ${{ needs.detect.outputs.version }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          set -eu
           title="Claude Code $VERSION fails the Termux patch pipeline"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
             --search "in:title \"$title\"" --json number --jq 'length')
@@ -116,3 +133,5 @@ jobs:
           wrappers, or an ELF layout \`patchelf --set-interpreter\` chokes on.
 
           Failed run: $RUN_URL"
+        shell: bash
+    timeout-minutes: 5

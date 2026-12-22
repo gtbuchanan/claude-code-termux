@@ -1,0 +1,74 @@
+---
+# Queue rather than cancel: a release must never stop mid-publish. The group
+# needs its own `-caller` part: inside a called workflow `github.workflow` is
+# still this workflow's name.
+concurrency:
+  cancel-in-progress: false
+  group: ${{ github.workflow }}-caller-${{ github.ref }}
+
+jobs:
+  ci:
+    name: CI
+    permissions:
+      contents: read
+      # Codecov Upload asks for it, and GitHub checks a called job's
+      # permissions before the run, even a job that coverage: false skips
+      id-token: write
+    uses: gtbuchanan/tooling/.github/workflows/ci.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+    with:
+      coverage: false # greatest and bats measure none
+      run-e2e: false # no package publishes a tarball to test
+      termux: true # the unit suites in the userland the launcher runs in
+      termux-packages: clang dpkg zig # Termux's builds of the tools the suites run
+
+  # Builds the .deb the release job publishes, tested once, never rebuilt
+  e2e:
+    name: E2E
+    uses: ./.github/workflows/e2e.yml
+
+  # Gated by the `release` environment's required reviewers. The version is read
+  # from the .deb's filename (CalVer YYYY.MM.<run_number>).
+  release:
+    environment: release
+    name: Release
+    needs: [ci, e2e]
+    permissions:
+      contents: write # creates the release and its tag
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Download the built .deb
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb
+          path: artifacts/packages
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        name: Publish release
+        run: |
+          deb=$(ls artifacts/packages/*.deb)
+          version=$(basename "$deb" | sed -E 's/^claude-code-termux_(.+)_aarch64\.deb$/\1/')
+          # --generate-notes builds the changelog from PRs/commits since the
+          # previous tag; --notes is prepended to it (the .deb is attached here,
+          # so the redistribution note belongs on the release page).
+          gh release create "v${version}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "claude-code-termux v${version}" \
+            --notes 'The Claude Code binary is downloaded directly from Anthropic and is not redistributed by this project.' \
+            --generate-notes \
+            "$deb"
+        shell: bash
+    timeout-minutes: 10
+
+name: Release
+
+# On every push to main: tooling's CI and the .deb's build and e2e gate a
+# release of the .deb that e2e built.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
