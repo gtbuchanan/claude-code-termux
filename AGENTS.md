@@ -93,8 +93,8 @@ publish the binary; the `.deb` contains no Anthropic bytes.
 | `test/wrapper_test.c` | Unit tests for the launcher (greatest; recording exec stub). |
 | `test/config.bats` | Hermetic unit tests for the configuration loader (`config.sh`): precedence across environment, drop-ins and conffile, and loading under bootstrap's strict mode. |
 | `test/install.bats` | Hermetic unit tests for `install.sh`'s pure helpers (bats with bats-assert, both shipped by gtb; no network/apt). |
-| `test/postinst.bats` | Hermetic unit tests for `postinst`'s configuration handling, run against a fake `PREFIX` holding the real loader and stubs for the scripts it calls. Needs `jq`. |
-| `test/prerm.bats` | Hermetic unit tests for `prerm`'s `settings.json` cleanup, run against a fake `PREFIX` holding the real loader. Needs `jq`. |
+| `test/postinst.bats` | Hermetic unit tests for `postinst`: configuration handling, the `settings.json` merge (written in place, so links, modes and read-only files survive), and `abort-remove`. Runs against a fake `PREFIX` holding the real loader and stubs for the scripts it calls. Needs `jq`; the permission tests skip as root. |
+| `test/prerm.bats` | Hermetic unit tests for `prerm`'s `settings.json` cleanup: the configured skip, writing in place (links, modes, read-only files), and never failing removal. Runs against a fake `PREFIX` holding the real loader. Needs `jq`; the permission tests skip as root. |
 | `test/compat.h` | Test-only `setenv`/`unsetenv` shims for Windows libc; force-included into the test build, never shipped. |
 | `vendor/greatest.h` | Vendored single-header test framework (greatest 1.5.0, ISC; from silentbicycle/greatest). |
 | `vendor/shunit2` | Vendored single-file shell test framework (shUnit2 2.1.9pre, Apache-2.0; pinned to kward/shunit2 master @ `f39734a` — no tagged release since 2.1.8, and master carries the `egrep`→`grep -E` fix we'd otherwise patch). Drives `scripts/e2e.sh`. Carries one local patch (grep `PATCHED FOR TERMUX`; re-apply on bump): `#! /bin/sh` stub scripts → resolve `sh` via PATH (submitted upstream as kward/shunit2#189). |

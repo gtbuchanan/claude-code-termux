@@ -91,3 +91,58 @@ run_prerm() { # $1 = settings JSON
   assert_success
   assert_equal "$(jq -c . "$settings")" "$json"
 }
+
+@test "prerm keeps a symlinked settings.json a symlink" {
+  printf '{"env":{"LD_PRELOAD":"%s"}}\n' "$shim" >"$BATS_TEST_TMPDIR/dotfiles-settings.json"
+  ln -s "$BATS_TEST_TMPDIR/dotfiles-settings.json" "$settings"
+  PREFIX="$root" HOME="$BATS_TEST_TMPDIR/home" \
+    bash "$BATS_TEST_DIRNAME/../package/prerm" remove
+  assert [ -L "$settings" ]
+}
+
+@test "prerm writes the cleanup to a symlinked settings.json's target" {
+  printf '{"env":{"FOO":"bar","LD_PRELOAD":"%s"}}\n' "$shim" >"$BATS_TEST_TMPDIR/dotfiles-settings.json"
+  ln -s "$BATS_TEST_TMPDIR/dotfiles-settings.json" "$settings"
+  PREFIX="$root" HOME="$BATS_TEST_TMPDIR/home" \
+    bash "$BATS_TEST_DIRNAME/../package/prerm" remove
+  assert_equal "$(jq -c .env "$BATS_TEST_TMPDIR/dotfiles-settings.json")" '{"FOO":"bar"}'
+}
+
+@test "prerm keeps settings.json's mode" {
+  printf '{"env":{"LD_PRELOAD":"%s"}}\n' "$shim" >"$settings"
+  chmod 0644 "$settings"
+  PREFIX="$root" HOME="$BATS_TEST_TMPDIR/home" \
+    bash "$BATS_TEST_DIRNAME/../package/prerm" remove
+  assert_equal "$(stat -c %a "$settings")" 644
+}
+
+# Root ignores file modes, so a permission test would pass without exercising
+# the path it names.
+skip_as_root() {
+  [ "$(id -u)" != 0 ] || skip 'root ignores file modes'
+}
+
+@test "prerm edits a linked settings.json whose directory isn't writable" {
+  skip_as_root
+  mkdir "$BATS_TEST_TMPDIR/readonly"
+  printf '{"env":{"FOO":"bar","LD_PRELOAD":"%s"}}\n' "$shim" >"$BATS_TEST_TMPDIR/readonly/settings.json"
+  chmod 0555 "$BATS_TEST_TMPDIR/readonly"
+  ln -s "$BATS_TEST_TMPDIR/readonly/settings.json" "$settings"
+  PREFIX="$root" HOME="$BATS_TEST_TMPDIR/home" \
+    bash "$BATS_TEST_DIRNAME/../package/prerm" remove
+  chmod 0755 "$BATS_TEST_TMPDIR/readonly"
+  assert_equal "$(jq -c .env "$BATS_TEST_TMPDIR/readonly/settings.json")" '{"FOO":"bar"}'
+}
+
+# A failing prerm blocks removal, so a settings.json it can't write is left as
+# it is.
+@test "prerm leaves a read-only settings.json unchanged" {
+  skip_as_root
+  local json="{\"env\":{\"LD_PRELOAD\":\"$shim\"}}"
+  printf '%s\n' "$json" >"$settings"
+  chmod 0444 "$settings"
+  run env PREFIX="$root" HOME="$BATS_TEST_TMPDIR/home" \
+    bash "$BATS_TEST_DIRNAME/../package/prerm" remove
+  assert_success
+  assert_equal "$(jq -c . "$settings")" "$json"
+}

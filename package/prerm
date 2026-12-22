@@ -45,20 +45,22 @@ remove)
   # rejoining with colons means the same list to both.
   if [ -z "$(configured_skip)" ] && [ -f "$SETTINGS" ] &&
     command -v jq >/dev/null 2>&1; then
+    # Written back through the path, as postinst does, so a symlink stays a
+    # link and the file keeps its mode. A file it can't write is left as it
+    # is rather than failing prerm, which would block removal.
     tmp=$(mktemp)
-    if jq --arg shim "$LAUNCHER_SHIM" '
+    if ! { jq --arg shim "$LAUNCHER_SHIM" '
           if (.env.LD_PRELOAD | type) != "string" then .
           else ([.env.LD_PRELOAD | splits("[ :]+")]
                 | map(select(. != "" and . != $shim)) | join(":")) as $rest
             | if $rest == "" then del(.env.LD_PRELOAD)
               else .env.LD_PRELOAD = $rest end
           end
-        ' "$SETTINGS" >"$tmp" 2>/dev/null; then
-      mv "$tmp" "$SETTINGS"
-    else
-      rm -f "$tmp"
+        ' "$SETTINGS" >"$tmp" 2>/dev/null &&
+      cat -- "$tmp" 2>/dev/null >"$SETTINGS"; }; then
       echo "claude-code-termux: could not update $SETTINGS; remove $LAUNCHER_SHIM from env.LD_PRELOAD by hand." >&2
     fi
+    rm -f -- "$tmp"
   fi
   ;;
 esac

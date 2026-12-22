@@ -54,7 +54,13 @@ merge_settings() {
   #                    ELF-patched binary with a stock glibc one that won't exec.
   if [ -z "${CLAUDE_CODE_SKIP_SETTINGS:-}" ] && command -v jq >/dev/null 2>&1; then
     mkdir -p "$(dirname "$SETTINGS")"
-    [ -f "$SETTINGS" ] || printf '{}\n' >"$SETTINGS"
+    # A link whose target isn't there yet, such as into a dotfiles repo not yet
+    # cloned, can't be seeded; failing the install over it would leave dpkg
+    # half-configured.
+    if [ ! -f "$SETTINGS" ] && ! printf '{}\n' 2>/dev/null >"$SETTINGS"; then
+      echo "claude-code-termux: could not create $SETTINGS; skipping the settings merge." >&2
+      return 0
+    fi
     # Empty if none found; the jq below then deletes any env.LD_PRELOAD so a
     # stale path from an older install can't keep re-arming subprocesses with a
     # missing library (del is a no-op when absent, and won't create an empty env).
@@ -62,17 +68,20 @@ merge_settings() {
     termux_exec_lib="$(detect_termux_exec_lib || true)"
     [ -n "$termux_exec_lib" ] ||
       echo "claude-code-termux: no termux-exec preload lib found in $PREFIX/lib; subprocess exec re-arming skipped." >&2
+    # The merge is written back through the path rather than renamed onto it,
+    # so a symlink (say, into a dotfiles repo) stays a link, and the file keeps
+    # its mode, owner and hard links. That needs only the file to be writable,
+    # not its directory. The write isn't atomic, but the file is small.
     tmp=$(mktemp)
-    if jq --arg preload "$termux_exec_lib" --arg shim "$LAUNCHER_SHIM" '
+    if ! { jq --arg preload "$termux_exec_lib" --arg shim "$LAUNCHER_SHIM" '
             .autoUpdates = false
           | if $preload == "" then del(.env.LD_PRELOAD)
             else .env = ((.env // {}) + {LD_PRELOAD: "\($shim):\($preload)"}) end
-        ' "$SETTINGS" >"$tmp" 2>/dev/null; then
-      mv "$tmp" "$SETTINGS"
-    else
-      rm -f "$tmp"
-      echo "claude-code-termux: could not merge $SETTINGS; leaving it unchanged." >&2
+        ' "$SETTINGS" >"$tmp" 2>/dev/null &&
+      cat -- "$tmp" 2>/dev/null >"$SETTINGS"; }; then
+      echo "claude-code-termux: could not write $SETTINGS; leaving it unchanged. Set autoUpdates to false and env.LD_PRELOAD to \"$LAUNCHER_SHIM:$termux_exec_lib\" by hand." >&2
     fi
+    rm -f -- "$tmp"
   fi
 }
 

@@ -104,3 +104,71 @@ run_postinst_with() { # $1 = fake PREFIX, $2... = postinst arguments
   run_postinst_with "$root" abort-remove
   assert [ ! -e "$root/bootstrap.modes" ]
 }
+
+# A dotfile manager can link settings.json into its own repo, so the merge
+# writes through the link rather than replacing it.
+@test "postinst keeps a symlinked settings.json a symlink" {
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  printf '{}\n' >"$BATS_TEST_TMPDIR/dotfiles-settings.json"
+  ln -s "$BATS_TEST_TMPDIR/dotfiles-settings.json" "$settings"
+  run_postinst "$root"
+  assert [ -L "$settings" ]
+}
+
+@test "postinst writes the merge to a symlinked settings.json's target" {
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  printf '{}\n' >"$BATS_TEST_TMPDIR/dotfiles-settings.json"
+  ln -s "$BATS_TEST_TMPDIR/dotfiles-settings.json" "$settings"
+  run_postinst "$root"
+  assert_equal "$(jq -c .autoUpdates "$BATS_TEST_TMPDIR/dotfiles-settings.json")" false
+}
+
+@test "postinst keeps settings.json's mode" {
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  printf '{}\n' >"$settings"
+  chmod 0644 "$settings"
+  run_postinst "$root"
+  assert_equal "$(stat -c %a "$settings")" 644
+}
+
+# Root ignores file modes, so a permission test would pass without exercising
+# the path it names.
+skip_as_root() {
+  [ "$(id -u)" != 0 ] || skip 'root ignores file modes'
+}
+
+@test "postinst merges into a linked settings.json whose directory isn't writable" {
+  skip_as_root
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  mkdir "$BATS_TEST_TMPDIR/readonly"
+  printf '{}\n' >"$BATS_TEST_TMPDIR/readonly/settings.json"
+  chmod 0555 "$BATS_TEST_TMPDIR/readonly"
+  ln -s "$BATS_TEST_TMPDIR/readonly/settings.json" "$settings"
+  run_postinst "$root"
+  chmod 0755 "$BATS_TEST_TMPDIR/readonly"
+  assert_equal "$(jq -c .autoUpdates "$BATS_TEST_TMPDIR/readonly/settings.json")" false
+}
+
+# A tool that owns a read-only settings.json, such as one in the Nix store,
+# keeps it; the warning names the keys to add instead.
+@test "postinst leaves a read-only settings.json unchanged" {
+  skip_as_root
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  printf '{}\n' >"$settings"
+  chmod 0444 "$settings"
+  run_postinst "$root"
+  assert_equal "$(cat "$settings")" '{}'
+}
+
+@test "postinst succeeds when settings.json is a link into a missing directory" {
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  ln -s "$BATS_TEST_TMPDIR/not-cloned-yet/settings.json" "$settings"
+  run run_postinst "$root"
+  assert_success
+}

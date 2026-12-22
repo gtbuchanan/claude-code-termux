@@ -145,6 +145,11 @@ the file):
 - `autoUpdates` → `false`. The in-session updater would otherwise overwrite the
   ELF-patched binary with a stock glibc one that won't exec.
 
+A symlinked `settings.json`, such as one linked from a dotfiles repo, stays a
+link: the package writes to the file it points at and keeps that file's mode.
+A read-only `settings.json`, such as one in the Nix store, is left unchanged,
+with a warning naming the keys to add.
+
 If you set a custom `statusLine.command`, invoke it via `bash` explicitly (e.g.
 `bash ~/.claude/statusline`) so the kernel never resolves a `/usr/bin/env`
 shebang — there is no termux-exec preload inside the glibc claude process.
