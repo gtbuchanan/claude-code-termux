@@ -39,8 +39,8 @@ detect_termux_exec_lib() {
   return 1
 }
 
-case "$1" in
-configure)
+# Merge the keys Claude needs on Termux into settings.json.
+merge_settings() {
   # Required keys:
   #   env.LD_PRELOAD — re-arms termux-exec for SUBPROCESSES so
   #                    #!/usr/bin/env shebangs (pnpm, npx, …) resolve. It is
@@ -58,6 +58,7 @@ configure)
     # Empty if none found; the jq below then deletes any env.LD_PRELOAD so a
     # stale path from an older install can't keep re-arming subprocesses with a
     # missing library (del is a no-op when absent, and won't create an empty env).
+    local termux_exec_lib tmp
     termux_exec_lib="$(detect_termux_exec_lib || true)"
     [ -n "$termux_exec_lib" ] ||
       echo "claude-code-termux: no termux-exec preload lib found in $PREFIX/lib; subprocess exec re-arming skipped." >&2
@@ -73,6 +74,16 @@ configure)
       echo "claude-code-termux: could not merge $SETTINGS; leaving it unchanged." >&2
     fi
   fi
+}
+
+case "$1" in
+abort-remove)
+  # prerm took the shim out of settings.json, and the removal it prepared for
+  # failed, so the package stays installed and needs the shim back.
+  merge_settings
+  ;;
+configure)
+  merge_settings
   # Reconcile the launcher onto Anthropic's native-install path
   # (~/.local/bin/claude) so Claude's installMethod=native health check passes.
   # Shared with claude-code-termux-update, so a symlink a native self-updater

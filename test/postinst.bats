@@ -36,8 +36,12 @@ EOF
 }
 
 run_postinst() { # $1 = fake PREFIX
+  run_postinst_with "$1" configure
+}
+
+run_postinst_with() { # $1 = fake PREFIX, $2... = postinst arguments
   PREFIX="$1" HOME="$BATS_TEST_TMPDIR/home" \
-    bash "$BATS_TEST_DIRNAME/../package/postinst" configure
+    bash "$BATS_TEST_DIRNAME/../package/postinst" "${@:2}"
 }
 
 @test "a drop-in setting CLAUDE_CODE_SKIP_SETTINGS leaves settings.json untouched" {
@@ -80,4 +84,23 @@ run_postinst() { # $1 = fake PREFIX
   root=$(fake_prefix)
   run_postinst "$root"
   assert_equal "$(cat "$root/bootstrap.modes")" ensure
+}
+
+# prerm takes the shim out of settings.json before dpkg deletes anything, so a
+# removal that fails afterwards must put it back.
+@test "postinst abort-remove restores the launcher shim to LD_PRELOAD" {
+  local root settings="$BATS_TEST_TMPDIR/home/.claude/settings.json"
+  root=$(fake_prefix)
+  : >"$root/lib/libtermux-exec-ld-preload.so"
+  printf '{"env":{"LD_PRELOAD":"%s"}}\n' "$root/lib/libtermux-exec-ld-preload.so" >"$settings"
+  run_postinst_with "$root" abort-remove
+  assert_equal "$(jq -r '.env.LD_PRELOAD' "$settings")" \
+    "$root/lib/claude-code-termux/launcher-redirect.so:$root/lib/libtermux-exec-ld-preload.so"
+}
+
+@test "postinst abort-remove leaves the binary alone" {
+  local root
+  root=$(fake_prefix)
+  run_postinst_with "$root" abort-remove
+  assert [ ! -e "$root/bootstrap.modes" ]
 }

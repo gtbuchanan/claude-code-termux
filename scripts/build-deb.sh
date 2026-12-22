@@ -65,6 +65,7 @@ mkdir -p "$stage/DEBIAN" "$pkgdir"
 # Control metadata + maintainer scripts.
 sed "s/@VERSION@/$VERSION/" "$root/package/control" >"$stage/DEBIAN/control"
 install -m 0755 "$root/package/postinst" "$stage/DEBIAN/postinst"
+install -m 0755 "$root/package/prerm" "$stage/DEBIAN/prerm"
 install -m 0755 "$root/package/postrm" "$stage/DEBIAN/postrm"
 printf '/%s/etc/%s.conf\n' "$PREFIX_REL" "$PKG" >"$stage/DEBIAN/conffiles"
 

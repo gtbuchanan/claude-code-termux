@@ -227,9 +227,8 @@ This removes the launcher, the downloaded binary, and the native-path symlink
 (`~/.local/bin/claude`, only if it still points at the launcher). In
 `~/.claude/settings.json` it removes only the launcher shim's entry from
 `env.LD_PRELOAD`, since a preload naming a missing library stops every
-subprocess from starting; set `CLAUDE_CODE_SKIP_SETTINGS=1` in the environment
-to leave the file untouched. A drop-in doesn't reach the uninstall, which runs
-after dpkg has deleted the package's configuration loader.
+subprocess from starting. Set `CLAUDE_CODE_SKIP_SETTINGS=1` in the environment
+or a [drop-in](#configuring-from-a-drop-in-file) to leave the file untouched.
 
 ## Prerequisites
 

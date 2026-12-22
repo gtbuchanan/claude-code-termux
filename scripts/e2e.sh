@@ -164,6 +164,12 @@ test_bootstrap_installed() {
   assertTrue 'bootstrap.sh installed + executable' \
     "[ -x '$PREFIX/libexec/claude-code-termux/bootstrap.sh' ]"
 }
+# The settings cleanup on removal lives in prerm, which no unit test reaches
+# through the built package.
+test_prerm_installed() {
+  assertTrue 'prerm installed + executable' \
+    "[ -x '$PREFIX/var/lib/dpkg/info/claude-code-termux.prerm' ]"
+}
 test_config_dropin_dir_installed() {
   assertTrue 'claude-code-termux.conf.d installed' \
     "[ -d '$PREFIX/etc/claude-code-termux.conf.d' ]"
@@ -260,58 +266,6 @@ test_postinst_clears_stale_preload_when_no_lib() {
   assertEquals 'stale LD_PRELOAD removed when no lib found' false \
     "$(jq -c '.env | has("LD_PRELOAD")' "$s")"
   assertEquals 'unrelated env keys preserved' bar "$(jq -r '.env.FOO' "$s")"
-  rm -rf "$root"
-}
-
-# postrm takes the launcher shim back out of env.LD_PRELOAD on removal: the
-# library goes with the package, and bionic's linker refuses to start a process
-# whose preload is missing. Driven in an isolated PREFIX/HOME like the postinst
-# tests above; the fake root holds no package files, so postrm's cleanup of the
-# binary directory and native symlink finds nothing to remove.
-_run_isolated_postrm() { # $1 = fake root, $2 = settings JSON; extra env via caller
-  local root="$1"
-  mkdir -p "$root/home/.claude"
-  printf '%s\n' "$2" >"$root/home/.claude/settings.json"
-  PREFIX="$root" HOME="$root/home" bash "$PWD/package/postrm" remove 2>/dev/null
-}
-test_postrm_drops_launcher_shim_from_preload() {
-  local root
-  root=$(mktemp -d)
-  _run_isolated_postrm "$root" \
-    "{\"env\":{\"LD_PRELOAD\":\"$root/lib/claude-code-termux/launcher-redirect.so:/x/libtermux-exec-ld-preload.so:/y/user.so\"}}"
-  assertEquals 'postrm keeps every preload entry but the launcher shim' \
-    '/x/libtermux-exec-ld-preload.so:/y/user.so' \
-    "$(jq -r '.env.LD_PRELOAD' "$root/home/.claude/settings.json")"
-  rm -rf "$root"
-}
-# Both linkers also split LD_PRELOAD on spaces, so a hand-edited value can hold
-# the shim between space-separated entries.
-test_postrm_drops_launcher_shim_between_spaces() {
-  local root
-  root=$(mktemp -d)
-  _run_isolated_postrm "$root" \
-    "{\"env\":{\"LD_PRELOAD\":\"/w/first.so $root/lib/claude-code-termux/launcher-redirect.so /y/user.so:/x/libtermux-exec-ld-preload.so\"}}"
-  assertEquals 'postrm drops a space-separated launcher shim' \
-    '/w/first.so:/y/user.so:/x/libtermux-exec-ld-preload.so' \
-    "$(jq -r '.env.LD_PRELOAD' "$root/home/.claude/settings.json")"
-  rm -rf "$root"
-}
-test_postrm_deletes_preload_left_empty() {
-  local root
-  root=$(mktemp -d)
-  _run_isolated_postrm "$root" \
-    "{\"env\":{\"FOO\":\"bar\",\"LD_PRELOAD\":\"$root/lib/claude-code-termux/launcher-redirect.so\"}}"
-  assertEquals 'postrm deletes LD_PRELOAD once only the shim was in it' \
-    '{"FOO":"bar"}' "$(jq -c '.env' "$root/home/.claude/settings.json")"
-  rm -rf "$root"
-}
-test_postrm_leaves_settings_when_skipped() {
-  local root json
-  root=$(mktemp -d)
-  json="{\"env\":{\"LD_PRELOAD\":\"$root/lib/claude-code-termux/launcher-redirect.so\"}}"
-  CLAUDE_CODE_SKIP_SETTINGS=1 _run_isolated_postrm "$root" "$json"
-  assertEquals 'postrm leaves settings.json alone under CLAUDE_CODE_SKIP_SETTINGS' \
-    "$json" "$(jq -c . "$root/home/.claude/settings.json")"
   rm -rf "$root"
 }
 
