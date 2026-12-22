@@ -153,7 +153,10 @@ local `mise run hk:all` runs the same hooks over all tracked files.
 ## Versioning
 
 CalVer `YYYY.M.<counter>` via `scripts/version.sh`, where `<counter>` is
-`GITHUB_RUN_NUMBER` (unique + monotonic) or `0` locally. No manual version file.
+`GITHUB_RUN_NUMBER` plus `retired_runs` (unique + monotonic) or `0` locally. No
+manual version file. `retired_runs` keeps the counter above the last release of
+the workflow that released before `release.yml`; moving releases to another
+workflow needs it raised, since a new workflow's run numbers restart at 1.
 Unpadded month (leading zeros read oddly / break some parsers).
 
 ## Building & packaging

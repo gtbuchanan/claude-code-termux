@@ -27,7 +27,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
 
   # Gated by the `release` environment's required reviewers. The version is read
-  # from the .deb's filename (CalVer YYYY.MM.<run_number>).
+  # from the .deb's filename (CalVer YYYY.M.<counter>; see scripts/version.sh).
   release:
     environment: release
     name: Release
