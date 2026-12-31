@@ -14,7 +14,7 @@ jobs:
       # Codecov Upload asks for it, and GitHub checks a called job's
       # permissions before the run, even a job that coverage: false skips
       id-token: write
-    uses: gtbuchanan/tooling/.github/workflows/ci.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+    uses: gtbuchanan/tooling/.github/workflows/ci.yml@1359b75e3f12f7816a05ce3e8c78229e5afbdfa8 # v3.4.0
     with:
       coverage: false # greatest and bats measure none
       run-e2e: false # no package publishes a tarball to test
@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # Dependency Review posts a PR comment
-    uses: gtbuchanan/tooling/.github/workflows/dependency-review.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+    uses: gtbuchanan/tooling/.github/workflows/dependency-review.yml@1359b75e3f12f7816a05ce3e8c78229e5afbdfa8 # v3.4.0
 
   e2e:
     name: E2E
@@ -35,7 +35,7 @@ jobs:
   pre-commit:
     name: Pre-Commit
     # hk resolves gtb and the linters from mise, with no pnpm install
-    uses: gtbuchanan/tooling/.github/workflows/pre-commit.yml@85bb3cdcd6cb8fb4f35bb7dac998fc61f6447e88 # v3.1.0
+    uses: gtbuchanan/tooling/.github/workflows/pre-commit.yml@1359b75e3f12f7816a05ce3e8c78229e5afbdfa8 # v3.4.0
 
 name: PR
 
