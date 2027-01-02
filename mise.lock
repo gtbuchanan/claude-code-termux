@@ -151,10 +151,10 @@ specifiers = ["4.2.0"]
 allow_low_downloads = "true"
 
 [[tools."npm:renovate"]]
-version = "45.48.0"
-aube = { path = ".mise/locks/npm-renovate/45.48.0~aa673d8d", digest = "sha256:bbfed5d77d9f973667926488d595876784a6fba866be4d6ea6779d7508a264a6" }
+version = "45.61.2"
+aube = { path = ".mise/locks/npm-renovate/45.61.2~aa673d8d", digest = "sha256:317d8303145c50436cefc0ba658517806d1e01e336bd22a704c0bfdb1d89718f" }
 backend = "npm:renovate"
-specifiers = ["45.48.0"]
+specifiers = ["45.61.2"]
 
 [tools."npm:renovate".options]
 trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
